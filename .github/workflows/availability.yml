@@ -1,97 +1,19 @@
 name: Review package availability
 on:
   workflow_dispatch:
-  schedule:
-    # Verify the anonymous download monthly. All schedules use UTC.
-    - cron: '19 4 15 * *'
-    # First anniversary, followed by retries if a scheduled run is delayed or missed.
-    - cron: '45 7 29 12 *'
-    - cron: '12 8,12,19 29 12 *'
-    - cron: '21 7 30,31 12 *'
 permissions:
-  contents: write
-concurrency:
-  group: review-package-availability
-  cancel-in-progress: false
+  contents: read
 jobs:
   check:
     if: github.repository_id == '1516266030' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - name: Check the review package and unpublish after one year
-        shell: python
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify public access and the package checksum
+        shell: bash
         run: |
-          import base64, datetime, json, os, subprocess, time, urllib.error, urllib.request
-
-          repo = 'huangsen1995/MOCD-Review'
-          release_path = 'releases/502033471'
-          expiry = '2027-12-29T07:45:09Z'
-          digest = 'sha256:bcd9a7ec378b0c8504d8a1d3b9a2ea66674339d71946f4c617febf9917809f3c'
-          asset_name = 'MOCD_TXT.zip'
-          deadline = datetime.datetime.fromisoformat(expiry.replace('Z', '+00:00')).timestamp()
-
-          def api(path, payload=None, method='GET', missing=False):
-              url = f'https://api.github.com/repos/{repo}/{path}'
-              headers = {'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
-                         'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'}
-              data = json.dumps(payload).encode() if payload is not None else None
-              req = urllib.request.Request(url, data=data, headers=headers, method=method)
-              if data is not None:
-                  req.add_header('Content-Type', 'application/json')
-              try:
-                  with urllib.request.urlopen(req, timeout=45) as r:
-                      return json.load(r)
-              except urllib.error.HTTPError as err:
-                  if missing and err.code == 404:
-                      return None
-                  raise
-
-          def check():
-              rel = api(release_path)
-              if rel['id'] != 502033471 or rel['tag_name'] != 'v1.0.0':
-                  raise RuntimeError('Review release identity has changed.')
-              if rel['draft']:
-                  print('The release is already unpublished.')
-                  return
-              if len(rel['assets']) != 1:
-                  raise RuntimeError('Review asset list has changed.')
-              asset = rel['assets'][0]
-              if (asset['id'] != 963623871 or asset['name'] != asset_name
-                      or asset['digest'] != digest or asset['state'] != 'uploaded'):
-                  raise RuntimeError('Review package identity has changed.')
-              remaining = deadline - time.time()
-              if 0 < remaining <= 65:
-                  time.sleep(remaining + 1)
-              expired = time.time() >= deadline
-              if expired:
-                  result = api(release_path, {'draft': True}, 'PATCH')
-                  if not result['draft']:
-                      raise RuntimeError('The release is still published.')
-                  print('The one-year window has closed. The release is a draft.')
-              else:
-                  url = f'https://github.com/{repo}/releases/download/v1.0.0/{asset_name}'
-                  subprocess.run(['curl', '--fail', '--silent', '--show-error', '--location',
-                                  '--head', '--proto', '=https', '--proto-redir', '=https',
-                                  '--retry', '2', '--max-time', '50', '--output', '/dev/null', url], check=True)
-                  print('Anonymous download is available and the asset digest matches.')
-              # Publish a monthly availability receipt. No archive bytes enter Git history.
-              status = 'Closed / 已结束' if expired else 'Available / 可下载'
-              day = datetime.datetime.now(datetime.timezone.utc).date().isoformat()
-              report = (f'# MOCD download status · 下载状态\n\n'
-                        f'- **{status}** as of {day} UTC\n'
-                        f'- Scheduled end of access (UTC) · {expiry}\n'
-                        f'- SHA-256 · `{digest[7:]}`\n')
-              path = 'contents/AVAILABILITY.md'
-              current = api(path, missing=True)
-              if current and base64.b64decode(current['content']) == report.encode():
-                  return
-              update = {'message': 'Record review package availability for ' + day,
-                        'content': base64.b64encode(report.encode()).decode()}
-              if current:
-                  update['sha'] = current['sha']
-              api(path, update, 'PUT')
-
-          check()
+          set -euo pipefail
+          url='https://github.com/huangsen1995/MOCD-Review/releases/download/v1.0.0/MOCD_TXT.zip'
+          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+            --retry 2 --max-time 100 --output MOCD_TXT.zip "$url"
+          echo 'bcd9a7ec378b0c8504d8a1d3b9a2ea66674339d71946f4c617febf9917809f3c  MOCD_TXT.zip' | sha256sum --check -
