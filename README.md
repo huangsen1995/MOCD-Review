@@ -16,12 +16,6 @@ The interface is in Chinese. The English guide identifies each control by its on
 
 完整解压后，双击 `启动MOCD.cmd`。程序会自动运行 001 三数最大值示例，预期 2 组通过、2 组失败。点击 D3，仅将第 7 行改为 `max = c;`，按 Ctrl + Enter 复查，预期 4 组全部通过。算法操作、样例导入和自检方法见压缩包内的 `README.md`。
 
-## Availability · 公开期限
-
-This release is scheduled to become a draft one year after publication, on **29 December 2027**. The public download will then close. Previously downloaded copies will continue to work.
-
-本次发行计划于 **2027 年 12 月 29 日** 公开满一年后转为草稿，届时停止公开下载。已下载的副本可继续使用。
-
 **SHA-256** · `MOCD_TXT.zip`
 
 ```text
