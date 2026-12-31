@@ -1,0 +1,8 @@
+﻿int percent(int n)
+{
+    if (n < 0)
+        return 0;
+    if (n > 100)
+        return 99;
+    return n;
+}

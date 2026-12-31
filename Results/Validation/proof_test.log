@@ -1,0 +1,8 @@
+proof_test.cpp
+reject 验证失败，按式（8）阻塞全部输出后仍有遗漏
+reject 验证失败，输出诊断在原始公式中不可行
+reject 验证失败，输出诊断存在可行真子集
+reject 验证失败，诊断含未知组件
+reject 验证失败，按式（8）阻塞全部输出后仍有遗漏
+reject 验证失败，输出诊断在原始公式中不可行
+PASS 9 incremental audit tests

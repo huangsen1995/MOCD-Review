@@ -1,0 +1,13 @@
+﻿bool signalBoth(bool check, int a, int b)
+{
+    bool loA = a >= -10;
+    bool hiA = a <= 10;
+    bool validA = loA && hiA;
+    bool activeA = validA && a > 3;
+    bool loB = b >= -10;
+    bool hiB = b <= 10;
+    bool validB = loB && hiB;
+    bool activeB = validB && b > 3;
+    bool compared = activeA && activeB;
+    return (check && activeA) || (!check && activeB);
+}

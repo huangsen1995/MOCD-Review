@@ -1,0 +1,6 @@
+﻿int reorder(int stock, int target)
+{
+    if (stock > 0)
+        return 0;
+    return target - stock;
+}

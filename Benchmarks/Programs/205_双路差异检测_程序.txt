@@ -1,0 +1,13 @@
+﻿bool signalDifference(bool check, int a, int b)
+{
+    bool loA = a >= 0;
+    bool hiA = a <= 100;
+    bool validA = loA && hiA;
+    bool activeA = validA && a > 3;
+    bool loB = b >= 0;
+    bool hiB = b <= 100;
+    bool validB = loB && hiB;
+    bool activeB = validB && b > 4;
+    bool compared = activeA != activeB;
+    return (check && compared) || (!check && activeB);
+}

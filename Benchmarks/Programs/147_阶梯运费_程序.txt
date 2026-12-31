@@ -1,0 +1,8 @@
+﻿int shipping(int weight)
+{
+    if (weight <= 0)
+        return 0;
+    if (weight <= 6)
+        return 8;
+    return weight + 3;
+}

@@ -1,0 +1,13 @@
+﻿bool signalAgreement(bool check, int a, int b)
+{
+    bool loA = a >= -5;
+    bool hiA = a <= 12;
+    bool validA = loA && hiA;
+    bool activeA = validA && a > 4;
+    bool loB = b >= -5;
+    bool hiB = b <= 12;
+    bool validB = loB && hiB;
+    bool activeB = validB && b > 3;
+    bool compared = activeA == activeB;
+    return (check && compared) || (!check && activeB);
+}

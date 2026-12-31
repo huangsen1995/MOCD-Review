@@ -1,0 +1,7 @@
+﻿int chooseValue(int flag, int x, int y)
+{
+    int r = y;
+    if (flag > 0)
+        r = x;
+    return r;
+}

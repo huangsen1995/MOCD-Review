@@ -1,0 +1,14 @@
+/.work/
+/Reproduced/
+/MOCD/bin/
+/MOCD/obj/
+/MOCD/ThirdParty/**/*.dll
+**/.vs/
+**/__pycache__/
+*.user
+*.obj
+*.pdb
+*.pyc
+.venv/
+.env
+*.part

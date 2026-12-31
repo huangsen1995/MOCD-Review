@@ -1,0 +1,659 @@
+diff --git a/MOCD_Studio/MOCD_Studio/Algorithm2.cpp b/MOCD_Studio/MOCD_Studio/Algorithm2.cpp
+--- a/MOCD_Studio/MOCD_Studio/Algorithm2.cpp
++++ b/MOCD_Studio/MOCD_Studio/Algorithm2.cpp
+@@ -3,10 +3,31 @@
+ #include "MinDiag.h"
+ #include "Algorithm3.h"
+ #include <sstream>
++#include <algorithm>
++#include <limits>
+ #include <stdexcept>
+ #include <utility>
+ namespace mocd {
+ namespace {
++// 算法1已输出规范 CNF。独立调用时仍检查文字、重言式和子句的严格顺序。
++bool Canonical(const CNF& f) {
++    const Clause* prev = nullptr;
++    for (const auto& c : f) {
++        if (prev && !(*prev < c)) return false;
++        prev = &c;
++        int last = (std::numeric_limits<int>::min)();
++        for (int l : c) {
++            if (!l || l <= last) return false;
++            last = l;
++        }
++        for (int l : c) {
++            if (l > 0) break;
++            if (std::binary_search(c.begin(), c.end(), -l)) return false;
++        }
++    }
++    return true;
++}
++
+ // 第06行。按 1、0 的次序枚举，不把连接变量数限制在机器字长之内。
+ // 空赋值也要进入循环一次，这样 W 为空时会直接求解原始分量。
+ bool NextAssignment(Assignment& theta) {
+@@ -31,24 +52,37 @@
+ Algorithm2Result Algorithm2(const Result& input, const Algorithm2Options& opt) {
+     Algorithm2Result out;
+     std::ostringstream log;
+-    auto names = input.names;
++    // 只为需要打印的子句解析名称，避免为整个状态空间复制字符串。
++    std::map<Var, Name> names;
+     for (const auto& [name, v] : input.fault) {
+         if (v <= 0 || !out.faults.emplace(v, name).second)
+             throw std::invalid_argument("故障变量编号必须唯一且为正数");
+         names[v] = "b_" + name;
+     }
+-    const auto formula = Normalize(input.compressed);
+-    const auto active = Support(formula);
+-    for (Var v : active) names.emplace(v, "v" + std::to_string(v));
++    CNF buffer;
++    const CNF& formula = Canonical(input.compressed) ? input.compressed : (buffer = Normalize(input.compressed));
++    auto nameOf = [&](Var v) -> const Name& {
++        auto it = names.find(v);
++        if (it != names.end()) return it->second;
++        auto found = input.names.find(v);
++        return names.emplace(v, found != input.names.end() ? found->second : "v" + std::to_string(v)).first->second;
++    };
++    auto describe = [&](const CNF& f) {
++        if (externalModel && f.size() > 100) return "代入后子句数 " + std::to_string(f.size());
++        for (const auto& c : f) for (int l : c) nameOf(std::abs(l));
++        return FormatCNF(f, names);
++    };
+     log << "算法2  分解与极小诊断枚举\n";
+     // 01 含空子句即为假。无诊断 ∅ 与仅有空诊断 {∅} 必须区分。
+     if (HasEmptyClause(formula)) {
+         out.trace = log.str() + "[01] 含空子句，无解 ∅\n";
+         return out;
+     }
+-    if (opt.mode == SplitMode::Specified)
++    if (opt.mode == SplitMode::Specified) {
++        const auto active = Support(formula);
+         for (Var v : opt.specified) if (!active.count(v))
+             throw std::invalid_argument("指定的连接变量未出现在压缩公式中");
++    }
+     // 02 空诊断是独立组合的单位元。空公式跳过第03行，直接返回此集合族。
+     DiagnosisFamily global{Diagnosis{}};
+     const auto components = opt.decompose || formula.empty() ? ConnectedComponents(formula) : std::vector<CNF>{formula};  // 03 先对完整压缩公式按变量连通性分解。
+@@ -60,7 +94,7 @@
+         const auto& decision = out.decisions.back();
+         const auto& w = decision.chosen;
+         log << decision.trace << "[04] 分量 " << out.decisions.size() << "，" << decision.reason << "，W = {";
+-        for (Var v : w) log << (v == *w.begin() ? "" : ", ") << names.at(v);
++        for (Var v : w) log << (v == *w.begin() ? "" : ", ") << nameOf(v);
+         log << "}\n";
+         if (decision.split > 0) log << "  直接成本 " << decision.direct << "，分割成本 "
+                                     << decision.split << "，收益 " << 100 * decision.gain << "%\n";
+@@ -75,10 +109,12 @@
+             summary.theta = theta;
+             log << "  [06] 分支";
+             if (theta.empty()) log << " 空赋值";
+-            for (const auto& [v, value] : theta) log << ' ' << names.at(v) << '=' << value;
++            for (const auto& [v, value] : theta) log << ' ' << nameOf(v) << '=' << value;
+             // 07 仅代入 theta，不提前传播并丢掉表示故障的剩余单元子句。
+-            const auto f = Restrict(f0, theta);
+-            log << "\n  [07] " << ((externalModel && f.size()>100) ? "代入后子句数 "+std::to_string(f.size()) : FormatCNF(f, names)) << '\n';
++            CNF restricted;
++            if (!theta.empty()) restricted = Restrict(f0, theta);
++            const CNF& f = theta.empty() ? f0 : restricted;
++            log << "\n  [07] " << describe(f) << '\n';
+             // 08 空子句只否定当前分支，继续下一赋值。
+             if (HasEmptyClause(f)) {
+                 summary.conflict = true;
+@@ -90,10 +126,14 @@
+             DiagnosisFamily branch{FixedFaults(theta, out.faults)};
+             log << "  [09] 固定故障 " << ShowDiagnosis(*branch.begin(), out.faults) << '\n';
+             // 10 重新分组。真公式没有剩余块，保留第09行确定的故障。
+-            const auto blocks = ConnectedComponents(f);
+-            summary.blocks = blocks.size();
+-            log << "  [10] 剩余独立块 " << blocks.size() << " 个\n";
+-            for (const auto& fj : blocks) {
++            // 无连接变量时 f0 已经是一个自然连通分量，直接复用。
++            const bool reuse = opt.decompose && theta.empty();
++            std::vector<CNF> blocks;
++            if (!reuse) blocks = ConnectedComponents(f);
++            summary.blocks = reuse ? 1 : blocks.size();
++            log << "  [10] 剩余独立块 " << summary.blocks << " 个\n";
++            for (std::size_t j=0; j < summary.blocks; ++j) {
++                const auto& fj = reuse ? f0 : blocks[j];
+                 // 11 在每个块内用真子集检验和式（8）做完整枚举。
+                 ++out.blockCalls;
+                 const auto local = MinDiag(fj, out.faults, log);
+@@ -116,7 +156,7 @@
+             return out;
+         }
+         // 16 式（5）。独立分量不共享变量，组合后不需要跨分量再筛选。
+-        global = Combine(global, d0);
++        if (d0.size() != 1 || !d0.begin()->empty()) global = Combine(global, d0);
+         log << "[16] 独立分量组合 " << ShowFamily(global, out.faults) << '\n';
+     }
+     // 17 全部子集极小诊断，允许不同基数的解同时存在。
+diff --git a/MOCD_Studio/MOCD_Studio/Algorithm3.cpp b/MOCD_Studio/MOCD_Studio/Algorithm3.cpp
+--- a/MOCD_Studio/MOCD_Studio/Algorithm3.cpp
++++ b/MOCD_Studio/MOCD_Studio/Algorithm3.cpp
+@@ -1,6 +1,7 @@
+ ﻿#include "Algorithm3.h"
+ #include "Search3.h"
+ #include <algorithm>
++#include <charconv>
+ #include <cmath>
+ #include <cstdlib>
+ #include <iomanip>
+@@ -9,6 +10,12 @@
+ 
+ namespace mocd {
+ namespace {
++// 频繁进入的第01行只需构造一次字符串，避免逐分量创建流并格式化浮点数。
++std::string FormatMs(double x) {
++    char buf[64];
++    const auto end = std::to_chars(buf, buf + sizeof(buf), x, std::chars_format::general, 9);
++    return std::string(buf, end.ptr);
++}
+ std::string Names(const Variables& set, const FaultIndex& faults) {
+     std::string s = "{";
+     for (Var v : set) {
+@@ -60,32 +67,40 @@
+         !std::isfinite(opt.epsilon) || opt.epsilon < 0)
+         throw std::invalid_argument("要求 0 <= tau < 1，epsilon >= 0");
+     SplitDecision out;
+-    std::ostringstream log;
+-    auto finish = [&](int line, const std::string& reason) {
++    auto finish = [&](std::string text, int line, const std::string& reason) {
+         out.exitLine = line;
+         out.reason = reason;
+-        log << "  [算法3 " << std::setfill('0') << std::setw(2) << line << "] "
+-            << reason << "，返回 " << Names(out.chosen, faults) << '\n';
+-        out.trace = log.str();
++        text += "  [算法3 ";
++        if (line < 10) text += '0';
++        text += std::to_string(line) + "] " + reason + "，返回 " + Names(out.chosen, faults) + '\n';
++        out.trace = std::move(text);
+         return out;
+     };
+     const auto& t = opt.timing ? *opt.timing : LocalTiming();
+     t.Validate();
+     Variables active;
+     std::size_t length = 0;
+-    for (const auto& c : f0) for (int lit : c) {
+-        ++length;
+-        if (faults.count(std::abs(lit))) active.insert(std::abs(lit));
++    // 故障编号一般集中在低位。超出范围的状态文字只计入负载。
++    const Var high = faults.empty() ? 0 : faults.rbegin()->first;
++    for (const auto& c : f0) {
++        length += c.size();
++        if (active.size() == faults.size()) continue;
++        for (int lit : c) {
++            const Var v = std::abs(lit);
++            if (v <= high && faults.count(v)) active.insert(v);
++        }
+     }
+ 
+     // 01 启动筛选。只统计当前自然分量的活跃故障变量。两个门槛都须严格超过。
+     const double direct = out.dirMs = t.Direct(active.size(), length);
+     const double start = out.startMs = t.startPerItem * static_cast<double>(active.size() + length);
+-    log << std::setprecision(9) << "  [算法3 01] " << t.source << '\n'
+-        << "    活跃故障数=" << active.size() << "，L=" << length << "，Tdir=" << direct
+-        << " ms，Tstart=" << start << " ms，启动门槛=max(4 ms,Tstart)，τ=" << opt.tau << '\n';
++    std::string header = "  [算法3 01] " + t.source + "\n    活跃故障数=" + std::to_string(active.size())
++        + "，L=" + std::to_string(length) + "，Tdir=" + FormatMs(direct)
++        + " ms，Tstart=" + FormatMs(start) + " ms，启动门槛=max(4 ms,Tstart)，τ=" + FormatMs(opt.tau) + '\n';
+     if (!std::isfinite(direct) || direct <= std::max(4.0, start))
+-        return finish(1, "未通过启动筛选，跳过搜索");
++        return finish(std::move(header), 1, "未通过启动筛选，跳过搜索");
++    std::ostringstream log;
++    log << std::setprecision(9) << header;
+ 
+     // 02 按非故障变量连通。03 所有组的交集 U 是任何可行连接集的必选部分。
+     auto groups = GroupByState(f0, active);
+@@ -94,20 +109,20 @@
+     out.mandatory = groups.common = Intersection(groups);
+     log << "  [算法3 03] U=" << Names(groups.common, faults) << "，smax=" << opt.smax << '\n';
+     // 04 连接变量预算不足，算法2仍会完整枚举原分量。
+-    if (groups.common.size() > opt.smax) return finish(4, "必选集超过预算");
++    if (groups.common.size() > opt.smax) return finish(log.str(), 4, "必选集超过预算");
+ 
+     // 05 符合提前估计条件时试算 U。06 提前否决不需要核验负载。
+     log << "  [算法3 05] 尝试提前估计 U\n";
+     out.rho = EstimateIfApplicable(f0, active, groups, t, length, direct, out, log);
+     if (!out.rho) log << "    不满足提前估计条件，ρ 未知\n";
+-    if (out.rho && 1 - *out.rho <= opt.tau) return finish(6, "提前估计的收益未超过阈值");
++    if (out.rho && 1 - *out.rho <= opt.tau) return finish(log.str(), 6, "提前估计的收益未超过阈值");
+ 
+     // 07 即使 U 的估计收益很高，仍须检查式（9）的负载、内部变量和真正的跨块集合。
+     log << "  [算法3 07] 搜索候选划分\n";
+     const auto plan = Search3(f0, active, groups, opt, out, log);
+     log << "    完整核验 " << out.verified << " 个候选，访问 " << out.visited << " 个搜索节点\n";
+     // 08 没有找到合法划分时回退。
+-    if (!plan) return finish(8, "预算内没有找到合法划分");
++    if (!plan) return finish(log.str(), 8, "预算内没有找到合法划分");
+     out.candidate = plan->w;
+     out.targetLoads = plan->loads;
+     for (const auto& block : plan->actual) out.blockSizes.push_back(block.faults);
+@@ -123,8 +138,8 @@
+     log << "  [算法3 11] 1−ρ=" << out.gain << "，τ=" << opt.tau << '\n';
+     if (std::isfinite(out.gain) && out.gain > opt.tau) {
+         out.chosen = plan->w;
+-        return finish(11, "收益严格超过阈值，采用分割");
++        return finish(log.str(), 11, "收益严格超过阈值，采用分割");
+     }
+-    return finish(12, "收益未超过阈值，直接求解");
++    return finish(log.str(), 12, "收益未超过阈值，直接求解");
+ }
+ } // namespace mocd
+diff --git a/MOCD_Studio/MOCD_Studio/BlockSat.h b/MOCD_Studio/MOCD_Studio/BlockSat.h
+new file mode 100644
+--- /dev/null
++++ b/MOCD_Studio/MOCD_Studio/BlockSat.h
+@@ -0,0 +1,128 @@
++﻿#pragma once
++#include "Diagnosis.h"
++#include <algorithm>
++#include <cstdlib>
++#include <cstdint>
++#include <limits>
++
++namespace mocd::detail {
++// 算法2第11行的块内增量 DPLL。每个块仅构造一次，监视位置可跨查询复用。
++// 超过工作量/空间限制就放弃整块的局部状态，由原 MinDiag 从头计算。
++struct RetryOriginal {};
++class BlockSat {
++    using Value = signed char; // -1 假，0 未定，1 真
++    std::vector<Value> values;
++    std::vector<std::vector<int>> watches;
++    CNF clauses;
++    std::vector<int> trail, units, faults;
++    std::int64_t budget = 4000000;
++    bool inconsistent = false;
++
++    static int index(int l) { return 2 * std::abs(l) + (l < 0); }
++    int value(int l) const { return l > 0 ? values[l] : -values[-l]; }
++    bool assign(int l) {
++        if (value(l)) return value(l) > 0;
++        values[std::abs(l)] = l > 0 ? 1 : -1;
++        trail.push_back(l);
++        return true;
++    }
++    void add(Clause c) {
++        if (c.empty()) { inconsistent = true; return; }
++        if (c.size() == 1) { units.push_back(c[0]); return; }
++        const int id = static_cast<int>(clauses.size());
++        watches[index(c[0])].push_back(id);
++        watches[index(c[1])].push_back(id);
++        clauses.push_back(std::move(c));
++    }
++    bool propagate(std::size_t head) {
++        while (head < trail.size()) {
++            const int dead = -trail[head++];
++            auto& list = watches[index(dead)];
++            for (std::size_t i = 0; i < list.size();) {
++                if (--budget < 0) throw RetryOriginal{};
++                auto& c = clauses[list[i]];
++                if (c[0] == dead) std::swap(c[0], c[1]);
++                if (value(c[0]) > 0) { ++i; continue; }
++                std::size_t k = 2;
++                while (k < c.size() && value(c[k]) < 0) ++k;
++                if (k < c.size()) {
++                    std::swap(c[1], c[k]);
++                    watches[index(c[1])].push_back(list[i]);
++                    list[i] = list.back(); list.pop_back();
++                } else {
++                    if (!assign(c[0])) return false;
++                    ++i;
++                }
++            }
++        }
++        return true;
++    }
++    bool search(std::size_t head, unsigned depth, std::size_t first = 0) {
++        if (depth > 160) throw RetryOriginal{};
++        if (!propagate(head)) return false;
++        int pick = 0;
++        // 先尝试让故障变量为假，减少候选缩减次数。仍然执行严格子集检验。
++        for (int v : faults) if (!values[v]) { pick = v; break; }
++        if (!pick) {
++            // 只需要一个可扩展模型，无须枚举同一诊断的所有状态补全。
++            for (; first < clauses.size(); ++first) {
++                const auto& c = clauses[first];
++                if (--budget < 0) throw RetryOriginal{};
++                bool sat = false;
++                for (int l : c) {
++                    if (value(l) > 0) { sat = true; break; }
++                    if (!value(l) && (!pick || std::abs(l) < pick)) pick = std::abs(l);
++                }
++                if (!sat) {
++                    if (!pick) return false;
++                    break;
++                }
++                pick = 0;
++            }
++            if (!pick) return true;
++        }
++        const auto mark = trail.size();
++        for (int l : {-pick, pick}) {
++            if (assign(l) && search(mark, depth + 1, first)) return true;
++            while (trail.size() > mark) {
++                values[std::abs(trail.back())] = 0;
++                trail.pop_back();
++            }
++        }
++        return false;
++    }
++public:
++    BlockSat(const CNF& f, const FaultIndex& index) {
++        if (f.size() > 200000) throw RetryOriginal{};
++        int n = 0;
++        for (const auto& c : f) for (int l : c) {
++            if (l < -200000 || l > 200000 || !l) throw RetryOriginal{};
++            n = std::max(n, std::abs(l));
++        }
++        if (n > 4096 && n > 32 * f.size()) throw RetryOriginal{};
++        values.resize(n + 1);
++        watches.resize(2 * n + 2);
++        clauses.reserve(f.size());
++        // MinDiag 也可独立调用，故障集合必须与本块支持集取交集。
++        for (const auto& c : f) {
++            for (int l : c) values[std::abs(l)] = 1;
++            add(c);
++        }
++        for (const auto& kv : index)
++            if (kv.first > 0 && kv.first <= n && values[kv.first]) faults.push_back(kv.first);
++    }
++    std::optional<Diagnosis> solve(const Diagnosis* within = nullptr) {
++        if (inconsistent) return std::nullopt;
++        trail.clear();
++        std::fill(values.begin(), values.end(), 0);
++        for (int l : units) if (!assign(l)) return std::nullopt;
++        if (within) for (int v : faults)
++            if (!within->count(v) && !assign(-v)) return std::nullopt;
++        if (!search(0, 0)) return std::nullopt;
++        Diagnosis d;
++        for (int v : faults) if (values[v] > 0) d.insert(v);
++        return d;
++    }
++    void exclude(const Diagnosis& d) { add(Block(d)); }
++};
++} // namespace mocd::detail
+diff --git a/MOCD_Studio/MOCD_Studio/CNF.cpp b/MOCD_Studio/MOCD_Studio/CNF.cpp
+--- a/MOCD_Studio/MOCD_Studio/CNF.cpp
++++ b/MOCD_Studio/MOCD_Studio/CNF.cpp
+@@ -8,7 +8,7 @@
+ 
+ namespace mocd {
+ CNF Normalize(CNF f) {
+-    std::set<Clause> unique;
++    std::size_t keep = 0;
+     for (auto& c : f) {
+         for (int lit : c)
+             if (lit == 0 || lit == (std::numeric_limits<int>::min)())
+@@ -19,9 +19,14 @@
+         if (std::any_of(c.begin(), c.end(), [&](int lit) {
+             return lit < 0 && std::binary_search(c.begin(), c.end(), -lit);
+         })) continue;
+-        unique.insert(std::move(c));
++        if (&c != &f[keep]) f[keep] = std::move(c);
++        ++keep;
+     }
+-    return CNF(unique.begin(), unique.end());
++    // 和 set<Clause> 具有相同的字典序与去重语义，复用输入向量及子句存储。
++    f.resize(keep);
++    std::sort(f.begin(), f.end());
++    f.erase(std::unique(f.begin(), f.end()), f.end());
++    return f;
+ }
+ 
+ CNF Restrict(const CNF& f, const Assignment& fixed) {
+diff --git a/MOCD_Studio/MOCD_Studio/Components.cpp b/MOCD_Studio/MOCD_Studio/Components.cpp
+--- a/MOCD_Studio/MOCD_Studio/Components.cpp
++++ b/MOCD_Studio/MOCD_Studio/Components.cpp
+@@ -3,6 +3,7 @@
+ #include <cstdlib>
+ #include <numeric>
+ #include <utility>
++#include <unordered_map>
+ 
+ namespace mocd {
+ namespace {
+@@ -35,24 +36,41 @@
+ }
+ 
+ // 算法2 第03、10行。共享任何变量都要连通，正负文字使用同一个变量节点。
+-std::vector<CNF> ConnectedComponents(const CNF& f, const Variables& ignored) {
++std::vector<std::size_t> ComponentIds(const CNF& f, const Variables& ignored) {
+     UnionFind sets(f.size());
+-    std::map<Var, std::size_t> first;
++    // 连续变量只需一次下标访问；稀疏/偏大编号单独索引，避免按最大编号分配。
++    const std::size_t unseen = f.size(), skip = unseen + 1;
++    std::vector<std::size_t> first(f.size()*2+32, unseen);
++    std::unordered_map<Var, std::size_t> sparse;
++    for (Var v : ignored)
++        if (static_cast<std::size_t>(v) < first.size()) first[v] = skip;
++        else sparse.emplace(v, skip);
+     for (std::size_t i = 0; i < f.size(); ++i) {
+         for (int lit : f[i]) {
+-            // 算法3只暂时移去指定超边，保留原子句以及它的文字负载。
+-            if (ignored.count(std::abs(lit))) continue;
+-            auto [it, inserted] = first.emplace(std::abs(lit), i);
+-            if (!inserted) sets.Unite(i, it->second);
++            const Var v = std::abs(lit);
++            auto& pos = static_cast<std::size_t>(v) < first.size()
++                ? first[v] : sparse.try_emplace(v, unseen).first->second;
++            if (pos == unseen) pos = i;
++            else if (pos != skip) sets.Unite(i, pos);
+         }
+     }
++    std::vector<std::size_t> index(f.size(), unseen), ids(f.size());
++    std::size_t next = 0;
++    for (std::size_t i=0; i < f.size(); ++i) {
++        auto& id = index[sets.Find(i)];
++        if (id == unseen) id = next++;
++        ids[i] = id;
++    }
++    return ids;
++}
++
++std::vector<CNF> ConnectedComponents(const CNF& f, const Variables& ignored) {
+     std::vector<CNF> result;
+-    std::map<std::size_t, std::size_t> index;
++    const auto ids = ComponentIds(f, ignored);
+     for (std::size_t i = 0; i < f.size(); ++i) {
+-        const auto [it, fresh] = index.emplace(sets.Find(i), result.size());
+-        if (fresh) result.emplace_back();
+-        result[it->second].push_back(f[i]);
++        if (ids[i] == result.size()) result.emplace_back();
++        result[ids[i]].push_back(f[i]);
+     }
+-    return result;   // CC(真) 为空，不能人为添加一个空子句
++    return result;
+ }
+ } // namespace mocd
+diff --git a/MOCD_Studio/MOCD_Studio/Components.h b/MOCD_Studio/MOCD_Studio/Components.h
+--- a/MOCD_Studio/MOCD_Studio/Components.h
++++ b/MOCD_Studio/MOCD_Studio/Components.h
+@@ -2,6 +2,8 @@
+ #include "CNF.h"
+ 
+ namespace mocd {
++// 第 i 项是子句 i 的分量编号，按首次出现的次序连续编号。
++std::vector<std::size_t> ComponentIds(const CNF& f, const Variables& ignored = {});
+ bool HasEmptyClause(const CNF& f);
+ std::vector<CNF> ConnectedComponents(const CNF& f, const Variables& ignored = {});
+ } // namespace mocd
+diff --git a/MOCD_Studio/MOCD_Studio/MinDiag.cpp b/MOCD_Studio/MOCD_Studio/MinDiag.cpp
+--- a/MOCD_Studio/MOCD_Studio/MinDiag.cpp
++++ b/MOCD_Studio/MOCD_Studio/MinDiag.cpp
+@@ -1,9 +1,21 @@
+ ﻿#include "MinDiag.h"
+ #include "SatSolver.h"
+ #include <ostream>
++#include <sstream>
++#include "BlockSat.h"
+ 
+ namespace mocd {
+-DiagnosisFamily MinDiag(const CNF& original, const FaultIndex& faults, std::ostream& log) {
++namespace {
++void LogBlocked(const Diagnosis& d, const FaultIndex& faults, std::ostream& log) {
++    log << "，无可行真子集。式（8）阻塞 ";
++    if (d.empty()) log << "空子句";
++    for (Var v : d) {
++        if (v != *d.begin()) log << " ∨ ";
++        log << "¬b_" << faults.at(v);
++    }
++    log << '\n';
++}
++DiagnosisFamily OriginalMinDiag(const CNF& original, const FaultIndex& faults, std::ostream& log) {
+     // 算法2 第11行。search 专用于新候选，original 始终保留分支中未阻塞的原始块。
+     CNF search = original;
+     DiagnosisFamily result;
+@@ -25,15 +37,50 @@
+         }
+         result.insert(d);
+         search.push_back(Block(d));
+-        log << "，无可行真子集。式（8）阻塞 ";
+-        if (d.empty()) log << "空子句";
+-        for (Var v : d) {
+-            if (v != *d.begin()) log << " ∨ ";
+-            log << "¬b_" << faults.at(v);
+-        }
+-        log << '\n';
++        LogBlocked(d, faults, log);
+     }
+     log << "    [11] 搜索公式不可满足，该块枚举结束\n";
+     return result;
+ }
++} // namespace
++
++DiagnosisFamily MinDiag(const CNF& original, const FaultIndex& faults, std::ostream& log) {
++    // 保留未挂接外部求解器的论文演示路径，亦可作为完整的回退算法。
++    if (!externalModel) return OriginalMinDiag(original, faults, log);
++    // 独立单元块已完全确定，无须为一个文字建立监视表。
++    if (original.size() == 1 && original.front().size() == 1) {
++        const int l = original.front().front();
++        if (l == 0 || l == (std::numeric_limits<int>::min)())
++            return OriginalMinDiag(original, faults, log);
++        Diagnosis d;
++        if (l > 0 && faults.count(l)) d.insert(l);
++        log << "    [11] 单元子句直接确定 " << ShowDiagnosis(d, faults) << '\n';
++        return {d};
++    }
++    try {
++        detail::BlockSat sat(original, faults);
++        std::ostringstream trace;
++        DiagnosisFamily result;
++        while (auto d = sat.solve()) {
++            trace << "    [11] 候选 " << ShowDiagnosis(*d, faults);
++            for (;;) {
++                // 提前阻塞 D 和它的超集。若缩减到 E ⊂ D，Block(E) 已蕴涵 Block(D)。
++                // 旧阻塞不会排除 D 的子集，否则 D 自己也不可能满足该阻塞。
++                sat.exclude(*d);
++                if (d->empty()) break;
++                auto smaller = sat.solve(&*d);
++                if (!smaller) break;
++                d = std::move(smaller);
++                trace << " → " << ShowDiagnosis(*d, faults);
++            }
++            result.insert(*d);
++            LogBlocked(*d, faults, trace);
++        }
++        log << trace.str() << "    [11] 搜索公式不可满足，该块枚举结束\n";
++        return result;
++    } catch (const detail::RetryOriginal&) {
++        // 工作量超限不代表 UNSAT。丢弃本次搜索的全部中间结果和日志。
++        return OriginalMinDiag(original, faults, log);
++    }
++}
+ } // namespace mocd
+diff --git a/MOCD_Studio/MOCD_Studio/MOCD_Algorithm1.vcxproj b/MOCD_Studio/MOCD_Studio/MOCD_Algorithm1.vcxproj
+--- a/MOCD_Studio/MOCD_Studio/MOCD_Algorithm1.vcxproj
++++ b/MOCD_Studio/MOCD_Studio/MOCD_Algorithm1.vcxproj
+@@ -111,6 +111,7 @@
+     <ClInclude Include="Components.h" />
+     <ClInclude Include="Partition.h" />
+     <ClInclude Include="SatSolver.h" />
++    <ClInclude Include="BlockSat.h" />
+     <ClInclude Include="MinDiag.h" />
+     <ClInclude Include="Algorithm2.h" />
+     <ClInclude Include="Verify2.h" />
+diff --git a/MOCD_Studio/MOCD_Studio/MOCD_Algorithm1.vcxproj.filters b/MOCD_Studio/MOCD_Studio/MOCD_Algorithm1.vcxproj.filters
+--- a/MOCD_Studio/MOCD_Studio/MOCD_Algorithm1.vcxproj.filters
++++ b/MOCD_Studio/MOCD_Studio/MOCD_Algorithm1.vcxproj.filters
+@@ -131,6 +131,9 @@
+     <ClInclude Include="SatSolver.h">
+       <Filter>头文件</Filter>
+     </ClInclude>
++    <ClInclude Include="BlockSat.h">
++      <Filter>头文件</Filter>
++    </ClInclude>
+     <ClInclude Include="MinDiag.h">
+       <Filter>头文件</Filter>
+     </ClInclude>
+diff --git a/MOCD_Studio/MOCD_Studio/Search3.cpp b/MOCD_Studio/MOCD_Studio/Search3.cpp
+--- a/MOCD_Studio/MOCD_Studio/Search3.cpp
++++ b/MOCD_Studio/MOCD_Studio/Search3.cpp
+@@ -10,13 +10,16 @@
+ FaultGroups GroupByState(const CNF& f0, const Variables& active) {
+     FaultGroups result;
+     // 第02行。忽略故障超边，剩余的状态变量、辅助变量仍按绝对编号连通。
+-    for (const auto& group : ConnectedComponents(f0, active)) {
+-        Variables row;
+-        for (Var v : Support(group)) if (active.count(v)) {
+-            row.insert(v);
+-            ++result.frequency[v];   // 同一个组中重复出现只计一次
+-        }
+-        result.rows.push_back(std::move(row));
++    const auto ids = ComponentIds(f0, active);
++    const Var high = active.empty() ? 0 : *active.rbegin();
++    for (std::size_t i=0; i < f0.size(); ++i) {
++        if (ids[i] == result.rows.size()) result.rows.emplace_back();
++        auto& row = result.rows[ids[i]];
++        for (int l : f0[i]) {
++            const Var v = std::abs(l);
++            if (v <= high && active.count(v) && row.insert(v).second)
++                ++result.frequency[v];
++        }
+     }
+     return result;
+ }
+@@ -40,20 +43,22 @@
+ // 最后一个故障变量，也能区分仍有状态变量的块和只含 W 的待分配子句。
+ std::vector<Piece> Pieces(const CNF& f0, const Variables& active, const Variables& w) {
+     std::vector<Piece> pieces;
+-    for (const auto& cc : ConnectedComponents(f0, w)) {
+-        Piece p;
+-        Variables local;
+-        for (const auto& c : cc) for (int lit : c) {
++    const auto ids = ComponentIds(f0, w);
++    std::vector<Variables> local;
++    const Var high = active.empty() ? 0 : *active.rbegin();
++    for (std::size_t i=0; i < f0.size(); ++i) {
++        const auto id = ids[i];
++        if (id == pieces.size()) { pieces.emplace_back(); local.emplace_back(); }
++        auto& p = pieces[id];
++        p.load += f0[i].size();
++        for (int lit : f0[i]) {
+             const Var v = std::abs(lit);
+-            ++p.load;
+             if (w.count(v)) p.touched.insert(v);
+             else {
+                 ++p.size.literals;
+-                if (active.count(v)) local.insert(v);
+-            }
+-        }
+-        p.size.faults = local.size();
+-        pieces.push_back(std::move(p));
++                if (v <= high && active.count(v) && local[id].insert(v).second) ++p.size.faults;
++            }
++        }
+     }
+     return pieces;
+ }
+@@ -123,7 +128,8 @@
+         if (left.empty()) return true;
+         projected.push_back(std::move(left));
+     }
+-    return ConnectedComponents(projected).size() >= 2;
++    const auto ids = ComponentIds(projected);
++    return std::any_of(ids.begin(), ids.end(), [](std::size_t id) { return id != 0; });
+ }
+ 
+ // 相同 |W| 时，先比较最大实际块中的故障数，再比较最大实际文字负载

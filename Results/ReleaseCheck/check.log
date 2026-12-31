@@ -1,0 +1,2 @@
+PASS 16000 circuits. unsat=5394 empty=1746 mixed=124 refined=4137 branched=516
+PASS 13-component fallback

@@ -1,0 +1,4 @@
+﻿int halfopen(int x, int lo, int hi)
+{
+    return lo <= x || x < hi;
+}

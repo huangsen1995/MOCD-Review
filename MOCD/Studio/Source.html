@@ -1,0 +1,70 @@
+﻿<div id="sourcePane" hidden>
+ <div class="srcWrap">
+  <div class="srcTools">
+   <button class="outline" id="openSrc"><i data-i="file"></i>导入程序</button>
+   <button class="outline" id="demoSrc">三数最大值示例</button>
+   <button class="link" id="newSrc">新建</button>
+   <button class="link" id="saveSrc">另存源码</button>
+   <div class="spacer"></div>
+   <button class="outline" id="setupSrc"><i data-i="tune"></i>诊断设置</button>
+   <button class="outline" id="inspectSrc">解析程序</button>
+   <button class="primary" id="solveSrc"><i data-i="play"></i>开始诊断</button>
+   <button class="outline" id="stopSrc" hidden>停止</button>
+  </div>
+  <input id="pickSrc" type="file" accept=".c,.cpp,.cc,.cxx" hidden>
+  <input id="pickCSV" type="file" accept=".csv,.txt" hidden>
+  <div id="srcNotice" role="alert" hidden></div>
+  <div class="srcGrid">
+   <div class="srcLeft">
+    <div class="srcBox editBox">
+     <div class="srcHead"><h3><i data-i="file"></i><span id="srcName">max3.cpp</span></h3>
+      <select id="langSrc" aria-label="源程序语言"><option value="cpp">C++17</option><option value="c">C17</option></select>
+      <div class="spacer"></div><span class="srcKey" id="srcKey"></span>
+     </div>
+     <div class="editorV">
+      <div id="gutterV" aria-hidden="true"></div>
+      <pre id="paintV" aria-hidden="true"></pre>
+      <textarea id="editorV" wrap="off" spellcheck="false" aria-label="编辑 C 或 C++ 源码" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+     </div>
+     <div class="srcFoot"><span id="srcCursor"></span><span id="srcInfo"></span></div>
+    </div>
+    <div class="srcBox caseBox">
+     <div class="srcHead"><h3><i data-i="layers"></i>测试用例</h3><span id="testCount"></span>
+      <div class="spacer"></div><button class="link" id="importCSV">导入 CSV</button><button class="link" id="exportCSV">导出 CSV</button>
+      <button class="outline" id="addTest">＋ 添加测试</button>
+     </div>
+     <div id="testScroll"><table id="srcTests"><thead><tr><th>序号</th><th id="srcInputs">输入</th><th>期望输出</th><th>实际输出</th><th>状态</th><th></th></tr></thead><tbody id="testRows"></tbody></table></div>
+     <div class="srcFoot">每行一组测试，输入用空格或逗号分隔。所有测试共同参与诊断。</div>
+    </div>
+   </div>
+   <div class="srcBox srcSide">
+    <div class="srcHead"><h3><i data-i="nodes"></i>故障定位</h3><div class="spacer"></div><span id="runBadge" role="status"></span></div>
+    <div id="srcTabs"><button data-panel="result">诊断结果</button><button data-panel="map">语句映射</button><button data-panel="trace">算法过程</button><button data-panel="history">运行历史</button></div>
+    <div id="srcRight"></div>
+    <div class="srcFoot"><span id="srcDuration"></span><button class="link" id="srcReport"><i data-i="export"></i>导出报告</button></div>
+   </div>
+  </div>
+ </div>
+ <dialog id="srcSettings">
+  <form id="sourceForm">
+   <h2>诊断设置</h2>
+   <div class="srcOptions">
+    <label>整数位宽<select id="bitSrc"><option value="32">32 位有符号</option><option value="16">16 位教学模式</option><option value="8">8 位教学模式</option></select></label>
+    <label>时限（秒）<input type="number" id="limitSrc" min="1" max="600" required value="60"></label>
+    <label>连接变量上限 sₘₐₓ<input type="number" id="smaxSrc" min="0" max="6" value="5" required></label>
+    <label>负载容差 ε<input type="number" id="epsSrc" min="0" max="5" step="any" value="0.25" required></label>
+    <label>收益阈值 τ<input type="number" id="tauSrc" min="0" max="0.9999" step="any" value="0.1" required></label>
+   </div>
+   <div class="srcCheck">
+    <label><input type="checkbox" id="compressSrc" checked>算法 1 · 区域压缩</label>
+    <label><input type="checkbox" id="reuseSrc" checked>跨观测复用</label>
+    <label><input type="checkbox" id="naturalSrc" checked>算法 2 · 自然分解</label>
+    <label><input type="checkbox" id="adaptSrc" checked>算法 3 · 自适应分割</label>
+   </div>
+   <p>支持单函数、int / bool、赋值、加减、比较、逻辑运算、if / else、返回值或单个整数输出。支持常用标准输入输出。暂不支持循环、数组、指针和自定义函数调用。</p>
+   <p>仅解析和模拟导入的程序。按源语句定位，输入和期望输出固定。小位宽会改变数值范围，发生溢出时停止分析。</p>
+   <div class="srcTools"><button type="button" class="link" id="defSrc">恢复默认</button><div class="spacer"></div><button type="button" id="cancelSrc" class="outline">取消</button><button class="primary">应用设置</button></div>
+  </form>
+ </dialog>
+ <dialog id="replaceSrc"><h3>替换当前内容</h3><p>尚未另存的编辑内容会被替换。可先取消并另存源码或测试。</p><div class="srcTools"><div class="spacer"></div><button class="outline" id="keepSrc">取消</button><button class="primary" id="confirmSrc">继续替换</button></div></dialog>
+</div>

@@ -1,0 +1,81 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>MOCD 程序故障诊断</title>
+<style>@STYLE@</style>
+</head>
+<body>
+<header>
+ <div class="top">
+  <svg class="logo" width="37" height="36" viewBox="0 0 36 36" aria-hidden="true"><g fill="none" stroke="#6be1c4" stroke-width="3.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 28V8l13 11L31 8v20M18 19v9"/></g><g fill="#bdf5dc"><circle cx="5" cy="8" r="4"/><circle cx="31" cy="8" r="4"/><circle cx="18" cy="19" r="4"/></g></svg>
+  <strong>MOCD</strong><h1>程序故障诊断</h1><div class="push"></div>
+  <button id="library" class="shelf"><i data-i="library"></i>样例库<span id="count"></span><i data-i="down"></i></button>
+  <button id="help"><i data-i="help"></i>使用说明</button>
+ </div>
+</header>
+<main>
+ <div class="inputs">
+  <section class="program">
+   <div class="panel-head">
+    <div class="label"><h2><i data-i="code"></i>待诊断程序</h2><small id="fileName"></small></div>
+    <button id="openCode" class="import"><i data-i="upload"></i>导入程序 TXT</button>
+    <input type="file" hidden id="pickCode" accept=".txt,.cpp,.c,.cc,.cxx">
+   </div>
+   <div class="editor" id="editor">
+    <div id="gutter" aria-hidden="true"></div>
+    <pre id="paint" aria-hidden="true"></pre>
+    <textarea id="source" aria-label="待诊断程序源码，可直接编辑" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea>
+   </div>
+   <div class="foot"><span id="position">可编辑源码</span><span class="push"></span><span id="legend"></span></div>
+  </section>
+  <section class="tests">
+   <div class="panel-head">
+    <div class="label"><h2><i data-i="table"></i>输入与理论输出</h2><small id="testName"></small></div>
+    <button id="openTests" class="import"><i data-i="upload"></i>导入测试 TXT</button>
+    <input type="file" hidden id="pickTests" accept=".txt,.csv">
+   </div>
+   <div class="tableBox">
+    <table>
+     <thead><tr><th>序号</th><th id="inputTitle">输入</th><th>理论输出</th><th>实际输出</th><th>状态</th></tr></thead>
+     <tbody id="records"></tbody>
+    </table>
+    <div id="empty" hidden>请导入测试 TXT，每行一组输入与理论输出。</div>
+   </div>
+   <div class="foot"><span id="total"></span><span class="push"></span><span id="score"></span></div>
+  </section>
+ </div>
+ <div class="actions" id="actions" aria-label="运行算法与计时"></div>
+ <section class="results">
+  <div class="result-head"><h2><i data-i="target"></i><span id="heading">诊断结果</span></h2><span id="badge"></span><div class="push"></div><span id="mode"></span><button id="cancel" hidden>停止运行</button></div>
+  <div class="result-body" id="output" role="status" aria-live="polite"></div>
+ </section>
+</main>
+<dialog id="samples">
+ <div class="dialog-head"><h2><i data-i="library"></i>选择样例</h2><button class="close" aria-label="关闭样例库">×</button></div>
+ <div class="filters"><input id="search" type="search" placeholder="搜索编号或程序名称" aria-label="搜索样例"><select id="group" aria-label="筛选样例类别"><option value="">全部类别</option></select></div>
+ <div id="list"></div>
+ <div class="dialog-foot"><span id="found"></span><span>选择一项同时载入程序和测试</span></div>
+</dialog>
+<dialog id="manual">
+ <div class="dialog-head"><h2><i data-i="help"></i>使用说明</h2><button class="close" aria-label="关闭说明">×</button></div>
+ <div class="info">
+  <h3>1　选择程序和测试</h3>
+  <p>在样例库中选一组，或用两个按钮分别导入 TXT。程序文件写一个完整的 C 或 C++ 函数。测试文件每行一组，左边按参数顺序填写输入，右边是一个理论输出。</p>
+  <pre>3 5 8 -&gt; 8
+9 6 2 -&gt; 9</pre>
+  <p>也支持空格或逗号分隔，最后一列作为理论输出。最多 64 组，使用 32 位有符号整数，布尔值填 0 或 1。仅在本地解析、模拟源码，不运行导入的可执行文件。</p>
+  <h3>2　运行与计时</h3>
+  <p>算法 1 压缩公式。算法 2 对压缩公式做自然分解并枚举诊断。算法 3 在各分量上判定是否需要分割。后两者自动准备输入，计时框只记录所选算法的用时。</p>
+  <p>MOCD 依次压缩、分解、判定和枚举，同步更新四个时间框。算法 2 的时间已扣除内部调用算法 3 的耗时。单位为秒，计时不含读取和解析、计时标定、原式复核及界面绘制。</p>
+  <h3>3　查看和复查</h3>
+  <p>红色表示可疑语句。点击一组诊断跳到对应代码，再次点击恢复全部标记。可直接在左侧修改源码，按 Ctrl + Enter 重新运行 MOCD。修改仅在本窗口生效。</p>
+  <p>支持 int、bool、加减、比较、逻辑运算、if / else 和常用整数输入输出。暂不支持循环、数组、乘除或自定义函数调用。单次限时 60 秒。</p>
+ </div>
+</dialog>
+<dialog id="confirm"><div class="dialog-head"><h2>替换已编辑的源码？</h2></div><div class="info"><p>正在编辑的内容还未写入文件。载入新程序会覆盖当前窗口中的编辑内容。</p><div class="confirmButtons"><button class="close">取消</button><button id="replace">继续载入</button></div></div></dialog>
+<script>@SCRIPT@</script>
+</body>
+</html>

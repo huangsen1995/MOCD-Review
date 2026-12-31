@@ -1,0 +1,4 @@
+﻿int closed(int x, int lo, int hi)
+{
+    return lo <= x && hi <= x;
+}

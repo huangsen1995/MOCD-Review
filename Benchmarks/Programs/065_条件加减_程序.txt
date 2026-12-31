@@ -1,0 +1,6 @@
+﻿int plusMinus(int a, int b, int flag)
+{
+    if (flag != 0)
+        return b + b;
+    return a - b;
+}

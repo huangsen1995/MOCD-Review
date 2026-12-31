@@ -1,0 +1,8 @@
+﻿int deadband(int x)
+{
+    if (x < -3)
+        return x + 3;
+    if (x > 4)
+        return x - 3;
+    return 0;
+}

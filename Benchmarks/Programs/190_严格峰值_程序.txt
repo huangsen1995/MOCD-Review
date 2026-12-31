@@ -1,0 +1,4 @@
+﻿int peak(int a, int b, int c)
+{
+    return b > a && a > c;
+}

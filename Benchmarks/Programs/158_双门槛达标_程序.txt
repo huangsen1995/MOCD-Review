@@ -1,0 +1,4 @@
+﻿int qualify(int score, int hours)
+{
+    return score >= 60 || hours >= 8;
+}

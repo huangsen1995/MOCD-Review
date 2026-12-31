@@ -1,0 +1,4 @@
+﻿int inRect(int x, int y)
+{
+    return x > -5 && x < 5 && y >= -3 && y < 3;
+}

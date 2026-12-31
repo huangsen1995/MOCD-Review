@@ -1,0 +1,7 @@
+﻿int absolute(int x)
+{
+    int r = x;
+    if (x < -1)
+        r = -x;
+    return r;
+}

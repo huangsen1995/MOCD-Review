@@ -1,0 +1,7 @@
+﻿int smaller(int a, int b)
+{
+    int r = a;
+    if (b < r)
+        r = b;
+    return a;
+}

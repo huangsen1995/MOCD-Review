@@ -1,0 +1,7 @@
+﻿int larger(int a, int b)
+{
+    int r = a;
+    if (b > r)
+        r = a;
+    return r;
+}

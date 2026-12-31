@@ -1,0 +1,824 @@
+diff --git a/MOCD_Studio/MOCD_Studio/Algorithm1.cpp b/MOCD_Studio/MOCD_Studio/Algorithm1.cpp
+--- a/MOCD_Studio/MOCD_Studio/Algorithm1.cpp
++++ b/MOCD_Studio/MOCD_Studio/Algorithm1.cpp
+@@ -1,104 +1,181 @@
+ ﻿#include "Algorithm1.h"
+ #include "Elimination.h"
+ #include "Encoder.h"
++#include <algorithm>
++#include <cstdlib>
+ #include <utility>
+ 
+ namespace mocd {
++namespace {
++// BuildRegions 的局部编号依次为故障、输入和门输出。代入全部输入后，
++// 只需平移门输出区间。此映射严格保序，规范子句和规范公式无须重新排序。
++struct Instance {
++    Var faults, offset;
++    Var id(Var v) const { return v<=faults ? v : v+offset; }
++    void append(CNF& to, const CNF& from) const {
++        for (const auto& c : from) {
++            auto& d=to.emplace_back(c);
++            for (auto& lit : d) lit = lit>0 ? id(lit) : -id(-lit);
++        }
++    }
++};
++
++// 同一观测的门编号集中。大批子句按首文字分桶，仅在桶内做字典序比较。
++// 空子句单列在最前；稀疏或过大的编号退回通用排序。
++void SortTail(CNF& f,std::size_t prefix) {
++    const auto n=f.size()-prefix;
++    auto mid=f.begin()+prefix;
++    if (n<192) { std::sort(mid,f.end()); return; }
++    int lo=0, hi=0;
++    for (auto i=mid; i!=f.end(); ++i) if (!i->empty()) {
++        lo=std::min(lo,i->front());
++        hi=std::max(hi,i->front());
++    }
++    const auto width=static_cast<std::size_t>(static_cast<long long>(hi)-lo+2);
++    if (width>3*n || width>2000000) {std::sort(mid,f.end());return;}
++    std::vector<std::size_t> start(width);
++    auto key=[lo](const Clause& c){return c.empty()?0:c.front()-lo+1;};
++    for (auto i=mid; i!=f.end(); ++i) ++start[key(*i)];
++    for (std::size_t i=1;i<width;++i) start[i]+=start[i-1];
++    CNF tmp(n);
++    for (auto i=mid; i!=f.end(); ++i) tmp[--start[key(*i)]]=std::move(*i);
++    start.push_back(n);
++    for (std::size_t i=0;i<width;++i)
++        if (start[i+1]-start[i]>1) std::sort(tmp.begin()+start[i],tmp.begin()+start[i+1]);
++    if (!prefix) f.swap(tmp);
++    else std::move(tmp.begin(),tmp.end(),mid);
++}
++
++// 前缀和新增区间分别是规范子句的集合，仅排序新到的后缀。
++void MergeClauses(CNF& f, std::size_t prefix) {
++    if (prefix == f.size()) return;
++    SortTail(f,prefix);
++    if (prefix) std::inplace_merge(f.begin(),f.begin()+prefix,f.end());
++    f.erase(std::unique(f.begin(),f.end()),f.end());
++}
++
++CNF RestrictBoundary(const CNF& raw, const Assignment& boundary) {
++    CNF reduced;
++    reduced.reserve(raw.size());
++    // 只能代入入边，即使当前区域内部硬门的值已知也不能提前删除。
++    for (const auto& c : raw) {
++        auto& d = reduced.emplace_back();
++        d.reserve(c.size());
++        for (int lit : c) {
++            const auto it=boundary.find(std::abs(lit));
++            if (it==boundary.end()) d.push_back(lit);
++            else if (it->second==(lit>0)) { reduced.pop_back(); break; }
++        }
++    }
++    MergeClauses(reduced,0);
++    return reduced;
++}
++} // namespace
++
+ Result Algorithm1(const Program& p, const std::vector<Observation>& observations, Options opt) {
+-    // 01-02 共享故障标识。每次调用独立建表，禁止不同程序之间误用模板。
++    // 01–02 所有模板和缓存均属于本次调用。
+     const auto layout = BuildRegions(p, opt.mergeLocalFanout);
+     Result out;
+-    out.fault = layout.fault;
+-    out.meta = layout.meta;
+-    for (const auto& kv : out.fault) out.names[kv.second] = "b_" + kv.first;
+-    Var next = static_cast<Var>(out.fault.size()) + 1;
+-    std::vector<RegionCache> cache(layout.regions.size());
++    out.fault=layout.fault;
++    out.meta=layout.meta;
++    const Var faults=static_cast<Var>(layout.fault.size());
++    for (const auto& kv : out.fault) out.names[kv.second]="b_"+kv.first;
++    const auto count=layout.regions.size();
++    std::vector<RegionCache> cache(count);
+     std::vector<CNF> templates;
++    templates.reserve(count);
+     Variables retained;
+-    for (const auto& kv : out.fault) retained.insert(kv.second);
+-    for (const auto& kv : layout.wire) retained.insert(kv.second);
++    for (Var v=1; v<=faults+static_cast<Var>(layout.wire.size()); ++v)
++        retained.emplace_hint(retained.end(),v);
++    std::size_t templateSize=0;
+     for (const auto& r : layout.regions) {
+-        templates.push_back(EncodeRegion(p, layout, r));  // 通用门关系，尚未代入观测
++        templates.push_back(EncodeRegion(p,layout,r));
++        templateSize+=templates.back().size();
+         for (auto v : r.internal) retained.erase(v);
+     }
++    out.rounds.reserve(observations.size());
++    out.states.reserve(observations.size());
++    out.full.reserve(templateSize*observations.size());
++    out.compressed.reserve(templateSize*observations.size());
++    // 03 每次执行私有的门输出仍按门顺序编号，故障编号跨观测共享。
++    for (const auto& obs : observations) {
++        const auto number=out.rounds.size()+1;
++        const auto ctx=PrepareFacts(p,layout,obs);
++        const auto before=out.compressed.size();
++        const Var first=faults+1+static_cast<Var>((number-1)*p.gates.size());
++        const Instance inst{faults, first-ctx.lastInput-1};
++        Round round;
++        if (opt.compress) round.steps.reserve(count);
++        auto& states=out.states.emplace_back();
++        const auto suffix="@"+std::to_string(number);
++        for (std::size_t i=0; i<p.gates.size(); ++i) {
++            const auto v=first+static_cast<Var>(i);
++            const auto& name=p.gates[i].out;
++            states.emplace(name,v);
++            out.names.emplace_hint(out.names.end(),v,name+suffix);
++        }
++        // 04 外部子句可以未经排序，须先规范化。
++        if (!ctx.external.empty()) {
++            auto outside=Normalize(ctx.external);
++            inst.append(out.full,outside);
++            inst.append(out.compressed,outside);
++        }
++        std::vector<Sources> sources(count);
+ 
+-    // 03 按给定次序处理观测。每个执行都有自己的 SSA 状态。
+-    for (const auto& obs : observations) {
+-        const std::size_t number = out.rounds.size() + 1;
+-        const auto ctx = MakeContext(p, layout, obs);
+-        const auto before = out.compressed.size();
+-        Round round;
+-        std::map<Var, Var> ids;
+-        std::map<Name, Var> states;
+-        for (const auto& kv : layout.fault) ids.emplace(kv.second, kv.second);
+-        for (const auto& g : p.gates) {
+-            ids.emplace(layout.wire.at(g.out), next);
+-            states.emplace(g.out, next);
+-            out.names.emplace(next, g.out + "@" + std::to_string(number));
+-            ++next;
++        // 05 出口拓扑序。full 保留全部原始门和内部断言供独立复核。
++        for (std::size_t k=0; k<count; ++k) {
++            const auto& r=layout.regions[k];
++            auto raw=LocalOriginal(layout,r,templates[k],ctx);
++            inst.append(out.full,raw);
++            if (!opt.compress) { inst.append(out.compressed,raw); continue; }
++            Assignment boundary;
++            for (Var v : r.inbound) if (ctx.hard[v]>=0)
++                boundary.emplace_hint(boundary.end(),v,ctx.hard[v]!=0);
++            CNF reduced;
++            if (!boundary.empty()) reduced=RestrictBoundary(raw,boundary);
++            const CNF& local=boundary.empty() ? raw : reduced;
++            auto& step=round.steps.emplace_back();
++            step.region=r.name;
++            step.predecessors.reserve(r.predecessors.size());
++            for (auto pred : r.predecessors) step.predecessors.push_back(sources[pred]);
++            // 06–07 保持混合来源联合检查及反例映射，历史为空时无需查表。
++            if (opt.reuse && number>1) step.match=cache[k].Find(raw,boundary,local,retained,
++                                                                step.predecessors,opt.maxVariables);
++            for (const auto& kv : step.match.witness)
++                step.counterexample.emplace(inst.id(kv.first),kv.second);
++            sources[k]=step.match.sources;
++            const CNF* q=&raw;
++            Projection projected;
++            bool verified=false;
++            if (!step.match.sources.empty()) {
++                // 08–09 复用已通过验证的关系，直接引用本步记录。
++                q=&step.match.relation;
++                step.action=Action::Reused;
++                verified=true;
++            } else {
++                // 10–13 预算、变量上限及未知回退规则不变。
++                projected=ElimCanonical(local,r.internal,opt.budget);
++                step.pairs=projected.pairs;
++                if (!projected.complete) step.action=Action::BudgetFallback;
++                else if (CheckEquivalence(local,projected.formula,retained,opt.maxVariables)
++                         .verdict==Verdict::Equal) {
++                    q=&projected.formula;
++                    verified=true;
++                } else step.action=Action::VerificationFallback;
++            }
++            // 14–15 保留每步完整的安装记录，仅在还有后继观测时写缓存。
++            step.installed.reserve(q->size());
++            inst.append(step.installed,*q);
++            Append(out.compressed,step.installed);
++            if (verified && opt.reuse && number<observations.size())
++                cache[k].Record(raw,boundary,*q,number);
+         }
+-        out.states.push_back(std::move(states));
+-        // 04 同一观测内，生产者与使用者共用一个变量编号，因此连接无需额外等式。
+-        const auto outside = Instantiate(ctx.external, ids);
+-        Append(out.full, outside);
+-        Append(out.compressed, outside);
+-        std::vector<Sources> sources(layout.regions.size());
+-
+-        // 05 出口拓扑序。full 只作交叉验证，保留全部原始门和内部断言。
+-        for (std::size_t k = 0; k < layout.regions.size(); ++k) {
+-            const auto& r = layout.regions[k];
+-            const CNF raw = Original(p, layout, r, templates[k], ctx);
+-            Append(out.full, Instantiate(raw, ids));
+-            if (!opt.compress) { Append(out.compressed, Instantiate(raw, ids)); continue; }
+-            // 只代入硬前驱确定的输入，不删除产生这些事实的前驱约束。
+-            const auto boundary = FixedBoundary(r, ctx);
+-            const CNF local = Restrict(raw, boundary);
+-            Step step;
+-            step.region = r.name;
+-            // 06-07 只查历史观测，当前观测不能成为自身的来源。
+-            for (auto pred : r.predecessors) step.predecessors.push_back(sources[pred]);
+-            if (opt.reuse) step.match = cache[k].Find(raw, boundary, local, retained,
+-                                                       step.predecessors, opt.maxVariables);
+-            for (const auto& kv : step.match.witness)
+-                step.counterexample.emplace(ids.at(kv.first), kv.second);
+-            sources[k] = step.match.sources;
+-            CNF q;
+-            bool verified = false;
+-            if (!step.match.sources.empty()) {
+-                // 08-09 已验证模板按当前 ids 实例化。此编码不产生额外辅助变量。
+-                q = step.match.relation;
+-                step.action = Action::Reused;
+-                verified = true;
+-            } else {
+-                // 10-11 回退值始终是原始约束，不能使用部分消元的中间结果。
+-                q = raw;
+-                // 12-13 在当前合法硬边界下检查式（3）。超限或未知均保留原式。
+-                const auto projected = ElimB(local, r.internal, opt.budget);
+-                step.pairs = projected.pairs;
+-                if (!projected.complete) {
+-                    step.action = Action::BudgetFallback;
+-                } else if (CheckEquivalence(local, projected.formula, retained, opt.maxVariables)
+-                           .verdict == Verdict::Equal) {
+-                    q = projected.formula;
+-                    verified = true;
+-                } else {
+-                    step.action = Action::VerificationFallback;
+-                }
+-            }
+-            // 14 先实例化再去重，避免误合并来自两次执行的同名私有变量。
+-            step.installed = Instantiate(q, ids);
+-            Append(out.compressed, step.installed);
+-            // 14 去重延至本轮结束统一执行，避免逐个区域反复排序。
+-            // 15 仅登记已通过检验的关系，sources[k] 保存加入当前编号之前的快照。
+-            if (verified && opt.reuse) cache[k].Record(raw, boundary, q, number);
+-            round.steps.push_back(std::move(step));
+-        }
+-        out.compressed = Normalize(std::move(out.compressed));
+-        round.total = out.compressed.size();
+-        round.added = round.total - before;
++        MergeClauses(out.compressed,before);
++        round.total=out.compressed.size();
++        round.added=round.total-before;
+         out.rounds.push_back(std::move(round));
+     }
+-    out.full = Normalize(std::move(out.full));
+-    return out;   // 16 Φcmp 和 Meta，另含原式、实例变量映射与跟踪信息
++    MergeClauses(out.full,0);
++    return out;
+ }
+ } // namespace mocd
+diff --git a/MOCD_Studio/MOCD_Studio/Elimination.cpp b/MOCD_Studio/MOCD_Studio/Elimination.cpp
+--- a/MOCD_Studio/MOCD_Studio/Elimination.cpp
++++ b/MOCD_Studio/MOCD_Studio/Elimination.cpp
+@@ -1,40 +1,101 @@
+ ﻿#include "Elimination.h"
+ #include <algorithm>
++#include <cstdlib>
+ #include <utility>
+ 
+ namespace mocd {
++namespace {
++void Unique(CNF& f) {
++    if (f.size()<2) return;
++    std::sort(f.begin(),f.end());
++    f.erase(std::unique(f.begin(),f.end()),f.end());
++}
++void Absorb(CNF& f) {
++    // 只允许使用严格更短的子句吸收，保留空子句语义和规范顺序。
++    if (f.size()<2) return;
++    std::vector<char> drop(f.size());
++    for (std::size_t i=0;i<f.size();++i) {
++        const auto& c=f[i];
++        for (const auto& d : f) if (d.size()<c.size() &&
++                std::includes(c.begin(),c.end(),d.begin(),d.end())) {
++            drop[i]=1; break;
++        }
++    }
++    std::size_t keep=0;
++    for (std::size_t i=0;i<f.size();++i) if (!drop[i]) {
++        if (keep!=i) f[keep]=std::move(f[i]);
++        ++keep;
++    }
++    f.resize(keep);
++}
++struct Bucket { CNF positive, negative; };
++} // namespace
++
++Projection ElimCanonical(const CNF& original, const Variables& internal, std::size_t budget) {
++    if (original.empty()) return {{},0,true};
++    if (internal.empty()) {
++        CNF out=original;
++        Absorb(out);
++        return {std::move(out),0,true};
++    }
++    // 将子句分配给它涉及的最早待消变量。无关子句不再每次复制、排序。
++    const std::vector<Var> order(internal.begin(),internal.end());
++    std::vector<Bucket> buckets(order.size());
++    CNF result;
++    auto destination = [&](const Clause& c) -> CNF& {
++        std::size_t first=order.size();
++        bool positive=false;
++        for (int l : c) {
++            Var v=std::abs(l);
++            if (v<order.front() || v>order.back()) continue;
++            auto it=std::lower_bound(order.begin(),order.end(),v);
++            if (*it==v && static_cast<std::size_t>(it-order.begin())<first) {
++                first=it-order.begin();
++                positive=(l>0);
++                if (!first) break;
++            }
++        }
++        if (first==order.size()) return result;
++        return positive ? buckets[first].positive : buckets[first].negative;
++    };
++    for (const auto& c : original) destination(c).push_back(c);
++    std::size_t used=0;
++    for (std::size_t i=0;i<order.size();++i) {
++        auto& pos=buckets[i].positive;
++        auto& neg=buckets[i].negative;
++        if (pos.empty() || neg.empty()) continue;
++        // 在该变量第一次参与配对前完成去重，与每轮全局去重的配对数相同。
++        Unique(pos); Unique(neg);
++        if (pos.size()>(budget-used)/neg.size()) return {original,budget,false};
++        used+=pos.size()*neg.size();
++        const Var x=order[i];
++        for (const auto& a : pos) for (const auto& b : neg) {
++            Clause r;
++            r.reserve(a.size()+b.size()-2);
++            auto u=a.begin(), v=b.begin();
++            while (u!=a.end() || v!=b.end()) {
++                if (u!=a.end() && *u==x) {++u;continue;}
++                if (v!=b.end() && *v==-x) {++v;continue;}
++                if (v==b.end() || (u!=a.end() && *u<*v)) r.push_back(*u++);
++                else if (u==a.end() || *v<*u) r.push_back(*v++);
++                else { r.push_back(*u); ++u; ++v; }
++            }
++            bool tautology=false;
++            for (int l : r) {
++                if (l>0) break;
++                if (std::binary_search(r.begin(),r.end(),-l)) { tautology=true; break; }
++            }
++            if (!tautology) destination(r).push_back(std::move(r));
++        }
++    }
++    Unique(result);
++    Absorb(result);
++    return {std::move(result),used,true};
++}
++
+ Projection ElimB(const CNF& original, const Variables& internal, std::size_t budget) {
+-    CNF f = Normalize(original);
+-    std::size_t used = 0;
+-    for (Var x : internal) {
+-        CNF pos, neg, rest;
+-        for (const auto& c : f) {
+-            if (std::binary_search(c.begin(), c.end(), x)) pos.push_back(c);
+-            else if (std::binary_search(c.begin(), c.end(), -x)) neg.push_back(c);
+-            else rest.push_back(c);
+-        }
+-        // ∃x [(x ∨ Ai) ∧ (¬x ∨ Bj)]。对每一对父子句生成 Ai ∨ Bj。
+-        // 仅单极性出现时，可选 x 满足所有相关子句，不需要归结。
+-        for (const auto& a : pos) for (const auto& b : neg) {
+-            if (used >= budget) return {original, used, false};
+-            ++used;  // 重言式和重复子句也实际发生了配对，均计入预算
+-            Clause r;
+-            for (int l : a) if (l != x) r.push_back(l);
+-            for (int l : b) if (l != -x) r.push_back(l);
+-            rest.push_back(std::move(r));
+-        }
+-        f = Normalize(std::move(rest));
+-    }
+-    // 第12行消元完成后的子句吸收。若 A ⊂ B，则 A ∧ B 等价于 A。
+-    // Normalize 已排序并去重。只比较严格更短的子句，保留空子句代表矛盾。
+-    CNF reduced;
+-    for (const auto& clause : f) {
+-        const bool subsumed = std::any_of(f.begin(), f.end(), [&](const Clause& other) {
+-            return other.size() < clause.size() &&
+-                std::includes(clause.begin(), clause.end(), other.begin(), other.end());
+-        });
+-        if (!subsumed) reduced.push_back(clause);
+-    }
+-    return {std::move(reduced), used, true};
++    auto projection=ElimCanonical(Normalize(original),internal,budget);
++    if (!projection.complete) projection.formula=original;
++    return projection;
+ }
+ } // namespace mocd
+diff --git a/MOCD_Studio/MOCD_Studio/Elimination.h b/MOCD_Studio/MOCD_Studio/Elimination.h
+--- a/MOCD_Studio/MOCD_Studio/Elimination.h
++++ b/MOCD_Studio/MOCD_Studio/Elimination.h
+@@ -9,6 +9,9 @@
+     bool complete = false;
+ };
+ 
++// 算法1的 local 已规范化。面向任意外部输入仍使用下方的 ElimB。
++Projection ElimCanonical(const CNF& local, const Variables& internal, std::size_t budget);
++
+ // 每个区域单独计数。超出 B 时返回原式，不发布消到一半的结果。
+ Projection ElimB(const CNF& original, const Variables& internal, std::size_t budget);
+ } // namespace mocd
+diff --git a/MOCD_Studio/MOCD_Studio/Encoder.cpp b/MOCD_Studio/MOCD_Studio/Encoder.cpp
+--- a/MOCD_Studio/MOCD_Studio/Encoder.cpp
++++ b/MOCD_Studio/MOCD_Studio/Encoder.cpp
+@@ -1,10 +1,12 @@
+ ﻿#include "Encoder.h"
+ #include <stdexcept>
++#include <algorithm>
++#include <cstdlib>
+ #include <utility>
+ 
+ namespace mocd {
+ namespace {
+-bool Evaluate(Op op, const std::vector<bool>& a) {
++bool Evaluate(Op op, const std::array<bool,3>& a) {
+     switch (op) {
+     case Op::Copy: return a[0];
+     case Op::Not: return !a[0];
+@@ -17,30 +19,37 @@
+ }
+ } // namespace
+ 
+-Context MakeContext(const Program& p, const Layout& l, const Observation& obs) {
+-    Context ctx;
++Facts PrepareFacts(const Program& p, const Layout& l, const Observation& obs) {
++    Facts ctx;
+     if (p.inputs.size() != obs.input.size()) throw std::invalid_argument("观测输入数量有误");
++    ctx.lastInput = static_cast<Var>(l.fault.size() + p.inputs.size());
++    ctx.hard.assign(1 + ctx.lastInput + p.gates.size(), -1);
++    ctx.targets.assign(ctx.hard.size(), -1);
++    Var v = static_cast<Var>(l.fault.size());
+     for (const auto& a : p.inputs) {
+-        if (!obs.input.count(a)) throw std::invalid_argument("观测缺少输入 " + a);
+-        ctx.inputs.emplace(l.wire.at(a), obs.input.at(a));
++        const auto it = obs.input.find(a);
++        if (it == obs.input.end()) throw std::invalid_argument("观测缺少输入 " + a);
++        ctx.hard[++v] = it->second;
+     }
+-    // 只传播在所有故障假设下都成立的硬事实。可诊断的门即使正常值已知也不能传播。
+-    ctx.hard = ctx.inputs;
+-    for (const auto& g : p.gates) {
+-        if (!g.component.empty()) continue;
+-        std::vector<bool> values;
+-        for (const auto& a : g.args) {
+-            const auto pos = ctx.hard.find(l.wire.at(a));
+-            if (pos == ctx.hard.end()) break;
+-            values.push_back(pos->second);
++    // 只沿无故障标识的硬门传播，不使用可诊断门的正常值。
++    for (std::size_t i=0; i<p.gates.size(); ++i) {
++        const auto& g = p.gates[i];
++        const auto& ids = l.ids[i];
++        if (ids.fault) continue;
++        std::array<bool,3> args{};
++        std::size_t j=0;
++        for (; j<g.args.size(); ++j) {
++            auto value=ctx.hard[ids.args[j]];
++            if (value < 0) break;
++            args[j] = value != 0;
+         }
+-        if (values.size() == g.args.size())
+-            ctx.hard.emplace(l.wire.at(g.out), Evaluate(g.op, values));
++        if (j == g.args.size()) ctx.hard[ids.out] = Evaluate(g.op,args);
+     }
+     for (const auto& item : obs.expected) {
+-        if (!l.wire.count(item.first) || obs.input.count(item.first))
++        const auto it = l.wire.find(item.first);
++        if (it == l.wire.end() || it->second <= ctx.lastInput)
+             throw std::invalid_argument("断言没有指定有效的门输出 " + item.first);
+-        ctx.targets.emplace(l.wire.at(item.first), item.second);
++        ctx.targets[it->second] = item.second;
+     }
+     for (const auto& terms : obs.external) {
+         Clause c;
+@@ -55,29 +64,78 @@
+     return ctx;
+ }
+ 
++Context MakeContext(const Program& p, const Layout& l, const Observation& obs) {
++    auto facts = PrepareFacts(p,l,obs);
++    Context ctx;
++    for (Var v=1; static_cast<std::size_t>(v)<facts.hard.size(); ++v) {
++        if (facts.hard[v] >= 0) {
++            ctx.hard.emplace_hint(ctx.hard.end(),v,facts.hard[v]!=0);
++            if (v <= facts.lastInput) ctx.inputs.emplace_hint(ctx.inputs.end(),v,facts.hard[v]!=0);
++        }
++        if (facts.targets[v]>=0) ctx.targets.emplace_hint(ctx.targets.end(),v,facts.targets[v]!=0);
++    }
++    ctx.external = std::move(facts.external);
++    return ctx;
++}
++
++// 通用模板已按文字排序且无重言式。代入输入只会删去文字或整个子句。
++// 硬前驱的值在随后构造 local 时才代入，raw 必须保留原边界。
++CNF LocalOriginal(const Layout& l, const Region& r, const CNF& general, const Facts& ctx) {
++    CNF raw;
++    raw.reserve(general.size()+r.gates.size());
++    bool changed=false;
++    for (const auto& c : general) {
++        bool sat=false, shortened=false;
++        for (int lit : c) {
++            const Var v = std::abs(lit);
++            if (v>ctx.lastInput || ctx.hard[v]<0) continue;
++            if (ctx.hard[v] == (lit>0)) { sat=true; break; }
++            shortened=true;
++        }
++        if (sat) continue;
++        if (!shortened) { raw.push_back(c); continue; }
++        auto& dest=raw.emplace_back();
++        dest.reserve(c.size());
++        for (int lit : c) {
++            const Var v=std::abs(lit);
++            if (v>ctx.lastInput || ctx.hard[v]<0) dest.push_back(lit);
++        }
++        changed=true;
++    }
++    for (auto i : r.gates) {
++        const Var v=l.ids[i].out;
++        if (ctx.targets[v]>=0) {
++            raw.push_back({ctx.targets[v] ? v : -v});
++            changed=true;
++        }
++    }
++    if (changed) {
++        std::sort(raw.begin(),raw.end());
++        raw.erase(std::unique(raw.begin(),raw.end()),raw.end());
++    }
++    return raw;
++}
++
+ CNF EncodeRegion(const Program& p, const Layout& l, const Region& r) {
+     CNF out;
++    out.reserve(r.gates.size()*3);
+     for (auto i : r.gates) {
+-        const auto& g = p.gates[i];
+-        const Var z = l.wire.at(g.out), a = l.wire.at(g.args[0]);
+-        const Var b = g.args.size() > 1 ? l.wire.at(g.args[1]) : 0;
+-        CNF f;
+-        switch (g.op) {
+-        case Op::Copy: f = {{-a,z}, {a,-z}}; break;
+-        case Op::Not:  f = {{a,z}, {-a,-z}}; break;
+-        case Op::And:  f = {{-a,-b,z}, {a,-z}, {b,-z}}; break;
+-        case Op::Or:   f = {{a,b,-z}, {-a,z}, {-b,z}}; break;
+-        case Op::Xor:  f = {{a,b,-z}, {a,-b,z}, {-a,b,z}, {-a,-b,-z}}; break;
+-        case Op::Mux: {
+-            const Var other = l.wire.at(g.args[2]);
+-            f = {{-a,-b,z}, {-a,b,-z}, {a,-other,z}, {a,other,-z}};
+-            break;
++        const auto& ids = l.ids[i];
++        const Var z=ids.out, a=ids.args[0], b=ids.args[1], other=ids.args[2];
++        auto add = [&](std::initializer_list<int> lits) {
++            auto& c=out.emplace_back();
++            c.reserve(lits.size() + (ids.fault ? 1 : 0));
++            c.insert(c.end(),lits);
++            if (ids.fault) c.push_back(ids.fault);
++        };
++        switch (p.gates[i].op) {
++        case Op::Copy: add({-a,z}); add({a,-z}); break;
++        case Op::Not:  add({a,z}); add({-a,-z}); break;
++        case Op::And:  add({-a,-b,z}); add({a,-z}); add({b,-z}); break;
++        case Op::Or:   add({a,b,-z}); add({-a,z}); add({-b,z}); break;
++        case Op::Xor:  add({a,b,-z}); add({a,-b,z}); add({-a,b,z}); add({-a,-b,-z}); break;
++        case Op::Mux:  add({-a,-b,z}); add({-a,b,-z}); add({a,-other,z}); add({a,other,-z}); break;
+         }
+-        }
+-        // b_c=0 时强制门语义，b_c=1 时该次执行的门输出可以独立取值。
+-        if (!g.component.empty())
+-            for (auto& c : f) c.push_back(l.fault.at(g.component));
+-        Append(out, f);
+     }
+     return Normalize(std::move(out));
+ }
+diff --git a/MOCD_Studio/MOCD_Studio/Encoder.h b/MOCD_Studio/MOCD_Studio/Encoder.h
+--- a/MOCD_Studio/MOCD_Studio/Encoder.h
++++ b/MOCD_Studio/MOCD_Studio/Encoder.h
+@@ -2,6 +2,14 @@
+ #include "Program.h"
+ 
+ namespace mocd {
++// 数组按局部变量编号索引。-1 未确定，0 假，1 真。
++struct Facts {
++    std::vector<signed char> hard, targets;
++    CNF external;
++    Var lastInput = 0;
++};
++Facts PrepareFacts(const Program& p, const Layout& l, const Observation& obs);
++CNF LocalOriginal(const Layout& l, const Region& r, const CNF& general, const Facts& facts);
+ struct Context {
+     Assignment inputs, hard, targets;
+     CNF external;
+diff --git a/MOCD_Studio/MOCD_Studio/Equivalence.cpp b/MOCD_Studio/MOCD_Studio/Equivalence.cpp
+--- a/MOCD_Studio/MOCD_Studio/Equivalence.cpp
++++ b/MOCD_Studio/MOCD_Studio/Equivalence.cpp
+@@ -1,5 +1,6 @@
+ ﻿#include "Equivalence.h"
+ #include <algorithm>
++#include <array>
+ #include <cstdint>
+ #include <cstdlib>
+ 
+@@ -22,6 +23,69 @@
+     }
+     return true;
+ }
++
++// 直接按真值表计算式（3）。低位为有序的共享变量，每个共享赋值对应
++// 多个私有补全，分别在原式和候选中做存在量化。此处不依赖消元函数。
++Check SmallEquivalence(const CNF& left, const CNF& right,
++                       const Variables& retained, std::size_t limit) {
++    std::array<Var,7> vars{};
++    std::size_t size=0;
++    for (const auto* f : {&left,&right}) for (const auto& c : *f) for (int lit : c) {
++        const Var v=std::abs(lit);
++        std::size_t i=0;
++        while (i<size && vars[i]!=v) ++i;
++        if (i==size) {
++            if (size==limit) return {Verdict::Unknown,{}};
++            vars[size++]=v;
++        }
++    }
++    // 共享变量按编号升序，保留原先按 bits 递增返回的第一个反例。
++    std::size_t shared=0;
++    for (std::size_t i=0;i<size;++i)
++        if (retained.count(vars[i])) std::swap(vars[shared++],vars[i]);
++    std::sort(vars.begin(),vars.begin()+shared);
++    using Word=std::uint64_t;
++    constexpr Word patterns[] = {
++        0xaaaaaaaaaaaaaaaaULL,0xccccccccccccccccULL,0xf0f0f0f0f0f0f0f0ULL,
++        0xff00ff00ff00ff00ULL,0xffff0000ffff0000ULL,0xffffffff00000000ULL
++    };
++    // 每个机器字对应 64 组完整赋值。第七位用两个字表示。
++    auto evaluate=[&](const CNF& f, Word high) {
++        Word all=~Word{0};
++        for (const auto& c : f) {
++            Word any=0;
++            for (int lit : c) {
++                const Var v=std::abs(lit);
++                std::size_t j=0;
++                while (vars[j]!=v) ++j;
++                const Word truth = j<6 ? patterns[j] : high;
++                any |= lit>0 ? truth : ~truth;
++            }
++            all &= any;
++            if (!all) break;
++        }
++        return all;
++    };
++    auto project=[&](const CNF& f) {
++        Word a=evaluate(f,0), b=size==7 ? evaluate(f,~Word{0}) : 0;
++        if (shared<7) {
++            a|=b; b=0;
++            for (std::size_t j=shared;j<6;++j) a|=a>>(1u<<j);
++            if (shared<6) a&=(Word{1}<<(1u<<shared))-1;
++        }
++        return std::array<Word,2>{a,b};
++    };
++    const auto a=project(left), b=project(right);
++    if (a==b) return {Verdict::Equal,{}};
++    const unsigned half=a[0]!=b[0] ? 0 : 1;
++    const auto diff=a[half]^b[half];
++    unsigned index=0;
++    while (!(diff & (Word{1}<<index))) ++index;
++    const auto bits=64u*half+index;
++    Assignment witness;
++    for (std::size_t j=0;j<shared;++j) witness.emplace(vars[j],((bits>>j)&1u)!=0);
++    return {Verdict::Different,std::move(witness)};
++}
+ } // namespace
+ 
+ bool Satisfiable(const CNF& f, const Assignment& fixed) {
+@@ -31,6 +95,7 @@
+ 
+ Check CheckEquivalence(const CNF& original, const CNF& candidate,
+                        const Variables& retained, std::size_t maxVariables) {
++    if (maxVariables<=7) return SmallEquivalence(original,candidate,retained,maxVariables);
+     Variables vars = Support(original);
+     const auto right = Support(candidate);
+     vars.insert(right.begin(), right.end());
+diff --git a/MOCD_Studio/MOCD_Studio/Program.cpp b/MOCD_Studio/MOCD_Studio/Program.cpp
+--- a/MOCD_Studio/MOCD_Studio/Program.cpp
++++ b/MOCD_Studio/MOCD_Studio/Program.cpp
+@@ -34,56 +34,63 @@
+     };
+     for (const auto& s : p.inputs) addWire(s);
+     const auto n = p.gates.size();
+-    std::map<Name, std::size_t> producer;
+-    std::vector<std::set<std::size_t>> uses(n);
+-    auto cuts = p.cuts;
++    // 输出编号紧跟在所有输入后，故可由编号直接得到唯一的生产者。
++    const Var first = next;
++    layout.ids.resize(n);
++    std::vector<std::vector<std::size_t>> uses(n);
++    std::vector<bool> cuts(n);
+     for (std::size_t i = 0; i < n; ++i) {
+         const auto& g = p.gates[i];
+         if (g.args.size() != Arity(g.op)) throw std::invalid_argument("门的参数个数错误 " + g.out);
+-        for (const auto& a : g.args) {
+-            if (!layout.wire.count(a)) throw std::invalid_argument("使用未定义的 SSA 变量 " + a);
+-            if (producer.count(a)) uses[producer.at(a)].insert(i);
++        auto& ids = layout.ids[i];
++        ids.out = next;
++        if (!g.component.empty()) ids.fault = layout.fault.at(g.component);
++        for (std::size_t j=0; j<g.args.size(); ++j) {
++            const auto it = layout.wire.find(g.args[j]);
++            if (it == layout.wire.end()) throw std::invalid_argument("使用未定义的 SSA 变量 " + g.args[j]);
++            const Var v = ids.args[j] = it->second;
++            if (v < first) continue;
++            auto& u = uses[v-first];
++            if (u.empty() || u.back() != i) u.push_back(i);
++            if (g.op == Op::Mux && j == 0) cuts[v-first] = true;
+         }
+-        // 控制依赖是显式数据边。不能把正常执行时的分支选择固定下来。
+-        if (g.op == Op::Mux && producer.count(g.args[0])) cuts.insert(g.args[0]);
+         addWire(g.out);
+-        producer.emplace(g.out, i);
+     }
+-    cuts.insert(p.exposed.begin(), p.exposed.end());
+-    for (const auto& s : cuts)
+-        if (!producer.count(s)) throw std::invalid_argument("区域出口未定义 " + s);
++    auto cut = [&](const Name& s) {
++        const auto pos = layout.wire.find(s);
++        if (pos == layout.wire.end() || pos->second < first)
++            throw std::invalid_argument("区域出口未定义 " + s);
++        cuts[pos->second-first] = true;
++    };
++    for (const auto& s : p.cuts) cut(s);
++    for (const auto& s : p.exposed) cut(s);
+ 
+-    // 第 05 行。逆序把单一使用者的门并入下游。多处使用、指定切点及末端另起区域。
+-    // 每个区域以出口门命名。外部边的源一定是出口，按出口顺序即可得到拓扑序。
+-    std::vector<std::size_t> root(n);
++    // 单一使用者按逆拓扑顺序归并。重复读取同一个变量只记一次。
++    std::vector<std::size_t> root(n), index(n);
+     for (std::size_t i = n; i-- > 0;) {
+         root[i] = i;
+-        if (uses[i].empty() || cuts.count(p.gates[i].out)) continue;
+-        if (uses[i].size() != 1 && !mergeLocalFanout) continue;
+-        // 例2将整次调用作为一个区域。多处读取仅在所有使用者都归入同一出口时允许合并。
+-        const auto dest = root[*uses[i].begin()];
+-        bool sameRegion = true;
+-        for (auto j : uses[i]) if (root[j] != dest) sameRegion = false;
+-        if (sameRegion) root[i] = dest;
++        if (uses[i].empty() || cuts[i] || (uses[i].size()!=1 && !mergeLocalFanout)) continue;
++        const auto dest = root[uses[i].front()];
++        bool same = true;
++        for (auto j : uses[i]) if (root[j] != dest) { same = false; break; }
++        if (same) root[i] = dest;
+     }
+-    std::map<std::size_t, std::size_t> index;
+-    for (std::size_t i = 0; i < n; ++i) if (root[i] == i) {
+-        index.emplace(i, layout.regions.size());
++    for (std::size_t i=0; i<n; ++i) if (root[i] == i) {
++        index[i] = layout.regions.size();
+         layout.regions.push_back(Region{p.gates[i].out, {}, {}, {}, {}});
+     }
+-    for (std::size_t i = 0; i < n; ++i) {
+-        auto& r = layout.regions.at(index.at(root[i]));
++    for (std::size_t i=0; i<n; ++i) {
++        auto& r = layout.regions[index[root[i]]];
+         r.gates.push_back(i);
+-        const auto& g = p.gates[i];
+-        bool boundary = cuts.count(g.out) != 0;
++        bool boundary = cuts[i];
+         for (auto j : uses[i]) if (root[j] != root[i]) boundary = true;
+-        if (!boundary) r.internal.insert(layout.wire.at(g.out));
+-        for (const auto& a : g.args) {
+-            if (!producer.count(a)) continue;
+-            const auto from = root[producer.at(a)];
++        const auto& item = layout.ids[i];
++        if (!boundary) r.internal.insert(item.out);
++        for (Var a : item.args) if (a >= first) {
++            const auto from = root[a-first];
+             if (from != root[i]) {
+-                r.predecessors.insert(index.at(from));
+-                r.inbound.insert(layout.wire.at(a));
++                r.predecessors.insert(index[from]);
++                r.inbound.insert(a);
+             }
+         }
+     }
+diff --git a/MOCD_Studio/MOCD_Studio/Program.h b/MOCD_Studio/MOCD_Studio/Program.h
+--- a/MOCD_Studio/MOCD_Studio/Program.h
++++ b/MOCD_Studio/MOCD_Studio/Program.h
+@@ -1,6 +1,7 @@
+ ﻿#pragma once
+ #include "CNF.h"
+ #include <cstddef>
++#include <array>
+ 
+ namespace mocd {
+ using Name = std::string;
+@@ -31,10 +32,15 @@
+     Variables internal;
+     Variables inbound;
+ };
++struct GateIds {
++    std::array<Var,3> args{};     // 0 表示没有这个参数
++    Var out = 0, fault = 0;
++};
+ struct Layout {
+     std::map<Name, Var> fault, wire;
+     std::map<Name, std::string> meta;
+     std::vector<Region> regions;
++    std::vector<GateIds> ids;     // 门序号与 Program::gates 一一对应
+ };
+ Layout BuildRegions(const Program& p, bool mergeLocalFanout = false);
+ } // namespace mocd

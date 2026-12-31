@@ -1,0 +1,11 @@
+﻿int countNeg(int a, int b, int c)
+{
+    int n = 0;
+    if (a < 0)
+        n = n + 1;
+    if (b <= 0)
+        n = n + 1;
+    if (c < 0)
+        n = n + 1;
+    return n;
+}
