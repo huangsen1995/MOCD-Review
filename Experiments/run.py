@@ -5,11 +5,11 @@ ROOT=Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
 E=ROOT/'Experiments'
 W=ROOT/'.work'
-BIN=ROOT/'MOCD/bin/x64/Release'
+from paths import LINUX, BIN, CLI, tool
 PY=Path(sys.executable)
 mode=sys.argv[1]
 if not __debug__ or os.getenv('PYTHONOPTIMIZE'):raise SystemExit('Use Python without -O for validation.')
-if sys.platform!='win32' or sys.maxsize<=2**32:raise SystemExit('Windows x64 required.')
+if sys.platform not in ('win32','linux') or sys.maxsize<=2**32:raise SystemExit('Windows or Linux x64 required.')
 def call(*args,**kwargs):
     print('+',*(str(x) for x in args),flush=True)
     subprocess.run([str(x) for x in args],check=True,**kwargs)
@@ -22,9 +22,9 @@ if mode not in ('studio','build'):
     try:ready=all(md.version(line.split('==')[0])==line.split('==')[1] for line in versions)
     except md.PackageNotFoundError:ready=False
     if not ready:
-        py=W/'venv/Scripts/python.exe'
-        if not py.is_file():call(PY,'-m','venv',W/'venv')
-        if PY.resolve()==py.resolve():raise RuntimeError('Incomplete private environment. Repair .work/venv or use MOCD_PYTHON.')
+        py=W/('linux/venv/bin/python' if LINUX else 'venv/Scripts/python.exe')
+        if not py.is_file():call(PY,'-m','venv',py.parent.parent)
+        if PY.absolute()==py.absolute():raise RuntimeError('Incomplete private environment. Repair .work/venv or use MOCD_PYTHON.')
         call(py,'-m','pip','install','--disable-pip-version-check','--only-binary=:all:','-r',E/'requirements.txt')
         call(py,'-B',__file__,*sys.argv[1:])
         sys.exit(0)
@@ -32,7 +32,17 @@ def validate_snapshot():
     for row in (ROOT/'Results/SHA256SUMS').read_text('utf8').splitlines():
         digest,name=row.split('  ',1)
         if hashlib.sha256((ROOT/'Results'/name).read_bytes()).hexdigest()!=digest:raise ValueError('Snapshot mismatch: '+name)
-if mode!='plot':
+if LINUX and mode!='plot':
+    call(PY,'-B',ROOT/'Baselines/fetch.py','--sources-only')
+    manifest=W/'linux/prebuilt.json'
+    if manifest.exists() and mode not in ('studio','build'):
+        for name,digest in json.loads(manifest.read_text('utf8')).items():
+            if hashlib.sha256((ROOT/name).read_bytes()).hexdigest()!=digest:
+                raise ValueError('Linux package modified. Rebuild with ./mocd.sh build: '+name)
+    else:
+        call('bash','Linux/build.sh','mocd' if mode=='studio' else 'all')
+    if mode in ('studio','build'):sys.exit(0)
+elif mode!='plot':
     call(PY,'-B',ROOT/'Baselines/fetch.py',*(['--native-only'] if mode=='studio' else []))
     if mode in ['studio','build'] or not (W/'prebuilt.json').exists():
         # Always recompile a source checkout. Only the verified experiment bundle ships executables.
@@ -61,7 +71,7 @@ if mode in ['run','plot']:
     python('plot.py')
     python('verify_plot.py',*(['--svg-only'] if mode=='run' else []))
 if mode in ['run','validate']:
-    for name,params in [(W/'build/check.exe',[]),(W/'build/proof_test.exe',[]),(BIN/'MOCD_Algorithm1.exe',['all'])]:
+    for name,params in [(tool('check'),[]),(tool('proof_test'),[]),(CLI,['all'])]:
         with (out/(name.stem+'.log')).open('wb') as f:
             call(name,*params,cwd=out,stdout=f,stderr=subprocess.STDOUT)
     python('validate.py')

@@ -1,5 +1,10 @@
 // Timed in-memory entry points for the two MOCD engines and upstream HSD.
 #include "Frontend/Worker.cpp"
+#ifdef _WIN32
+#define MOCD_EXPORT __declspec(dllexport)
+#else
+#define MOCD_EXPORT __attribute__((visibility("default")))
+#endif
 #include "Encoder.h"
 #include "SharedProjection.h"
 #include <numeric>
@@ -12,7 +17,7 @@ std::vector<Observation> failed;
 std::string msg;
 extern std::string hsd_core(Vec&,Vec&,int,int);
 long long ns(Clock::time_point t){return std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now()-t).count();}
-extern "C" __declspec(dllexport) const char* prepare_model(const char* program,const char* inputs){
+extern "C" MOCD_EXPORT const char* prepare_model(const char* program,const char* inputs){
  try{
     model=source::Lower(source::Parse(program,std::string(program).find("_Bool")==std::string::npos),32,{});
     failed.clear(); std::istringstream in(inputs);std::string row;
@@ -29,7 +34,7 @@ extern "C" __declspec(dllexport) const char* prepare_model(const char* program,c
     return nullptr;
  }catch(const std::exception& e){msg=e.what();return msg.c_str();}
 }
-extern "C" __declspec(dllexport) const char* measure(int which, long long* timing, int* packet, int capacity){
+extern "C" MOCD_EXPORT const char* measure(int which, long long* timing, int* packet, int capacity){
  try{
     // Optional control: include formatting of every MOCD diagnosis, as HSD does internally.
     const bool format=(which==10 || which==13);

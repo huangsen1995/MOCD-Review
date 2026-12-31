@@ -8,4 +8,6 @@
 |Z3 4.13.4|[Windows wheel and digest](MOCD/ThirdParty/z3-solver/Source.txt)|[MIT](MOCD/ThirdParty/z3-solver/LICENSE.txt)|
 |WebView2 SDK|[Header and static loader](MOCD/Studio/WebView2)|[License](MOCD/Studio/WebView2/LICENSE.txt) and [notices](MOCD/Studio/WebView2/NOTICE.txt)|
 
+The Linux package uses libclang 18.1.1 and Z3 4.13.4 from the [pinned Linux wheels](Linux/native.py) under the same LLVM and Z3 notices linked above. It links to the system zlib. Chrome and Playwright are used only in the Linux workflow for UI testing.
+
 The [source manifest](Baselines/sources.json) records the upstream archive locations and SHA-256 digest of each imported baseline file. Only files needed by the experiment and the corresponding notices are included. The Windows compatibility headers are in [Experiments/win](Experiments/win). Python packages are installed separately from [the version lock](Experiments/requirements.txt).

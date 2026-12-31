@@ -18,7 +18,8 @@ const jobs={alg1:['算法 1','多观测压缩'],alg2:['算法 2','极小诊断�
 $('actions').innerHTML=Object.entries(jobs).map(([key,[label,note]])=>
  '<div class="run-card '+(key==='mocd'?'main':'')+'"><div class="run-row"><button class="run" id="'+key+'">'+icon('play',15)+'运行'+(key==='mocd'?' ':'')+label+'</button><small>'+note+'</small></div>'+
  '<div class="time">'+icon('clock',16)+'用时<output id="t'+key+'" aria-label="'+label+'用时">—</output>秒</div></div>').join('');
-const send=message=>window.chrome.webview.postMessage(message);
+const hostBridge=window.mocdHost || window.chrome.webview;
+const send=message=>hostBridge.postMessage(message);
 const editor=$('source'),bytes=new TextEncoder(),decode=new TextDecoder();
 let activeID=0, busy=false,edited=false,programName='',testName='',rows=[],answer=null,chosen=-1,mode='',pending=null;
 let customProgram=false,customTests=false;
@@ -219,7 +220,7 @@ $('output').onclick=e=>{
     editor.scrollLeft=Math.max(0,(first.start-editor.value.lastIndexOf('\n',first.start-1)-1)*9-editor.clientWidth/2);sync();
  }
 };
-window.chrome.webview.addEventListener('message',e=>{
+hostBridge.addEventListener('message',e=>{
  const v=e.data;if(!v.sourceJob)return;
  lock(false);
  if(v.error){

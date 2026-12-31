@@ -79,12 +79,16 @@ assert groups['MOCD']==594
 print('runs SHA256',hashlib.sha256((D/'runs.csv').read_bytes()).hexdigest())
 colors=['7546C6','B84478','B57306','268146','5153B9']
 panels=[]
+# Preserve the published axes when possible. Expand them for faster or slower hosts.
+lo,hi=.02,10
+while min(min(x) for x in values.values())/1e6<=lo: lo/=10
+while max(max(x) for x in values.values())/1e6>=hi: hi*=10
 for j,name in enumerate(a[1:]):
     x=94+(j if j<3 else j-3+0.5)*358;y=54+336*(j//3);w=289;h=255
     pts=[]
     for X,Y in zip(values['MOCD'],values[name]):
-        def frac(n):return math.log(n/1e6/.02)/math.log(10/.02)
+        def frac(n):return math.log(n/1e6/lo)/math.log(hi/lo)
         assert 0<frac(X)<1 and 0<frac(Y)<1
         pts.append([x+w*frac(X),y+h*(1-frac(Y))])
-    panels.append(dict(x=x,y=y,w=w,h=h,name=name,color=colors[j],pts=pts))
+    panels.append(dict(limits=[lo,hi],x=x,y=y,w=w,h=h,name=name,color=colors[j],pts=pts))
 (D/'panels.json').write_text(json.dumps(panels),'utf8')

@@ -1,4 +1,4 @@
-"""Serial in-process benchmark of the six Windows implementations."""
+"""Serial in-process benchmark of the six implementations on Windows or Linux."""
 import os,sys,json,time,csv,random,ctypes as ct,gc,platform,statistics as stats,textwrap
 from pathlib import Path
 from types import SimpleNamespace as NS
@@ -18,8 +18,10 @@ import oracle as cf,compute_cartesian_product_MCSes as sn,dc
 from pysat.formula import WCNF
 from pysat.examples.rc2 import RC2Stratified
 import pysat
-dll_dirs=[os.add_dll_directory(str(M/'ThirdParty'/s)) for s in ('libclang','z3-solver')]
-dll=ct.CDLL(str(ROOT/'.work/build/compare.dll'))
+from paths import LINUX, COMPARE
+if not LINUX:
+    dll_dirs=[os.add_dll_directory(str(M/'ThirdParty'/s)) for s in ('libclang','z3-solver')]
+dll=ct.CDLL(str(COMPARE))
 dll.prepare_model.argtypes=[ct.c_char_p,ct.c_char_p];dll.prepare_model.restype=ct.c_char_p
 dll.measure.argtypes=[ct.c_int,ct.POINTER(ct.c_longlong),ct.POINTER(ct.c_int),ct.c_int];dll.measure.restype=ct.c_char_p
 packet=(ct.c_int*65000)()
@@ -40,6 +42,10 @@ def sets(v):return {frozenset(map(int,d)) for d in v}
 def pin():
     # Select one allowed logical processor in the highest advertised efficiency class.
     usable=psutil.Process().cpu_affinity()
+    if LINUX:
+        cpu=usable[len(usable)//2]
+        psutil.Process().cpu_affinity([cpu])
+        return cpu
     try:
         f=ct.windll.kernel32.GetSystemCpuSetInformation
         size=ct.c_uint(0)

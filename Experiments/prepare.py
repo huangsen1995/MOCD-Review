@@ -1,5 +1,6 @@
 """Build native WCNF with observations from the unmodified MOCD front end."""
 from pathlib import Path
+from paths import tool
 import json, csv, re, subprocess,sys,os
 from concurrent.futures import ThreadPoolExecutor
 root=Path(__file__).resolve().parents[1]
@@ -23,7 +24,7 @@ def convert(i):
   left,right=t.split('->')
   tests.append(' '.join(str(int(x)) for x in (left+' '+right).replace(',',' ').split()))
  (p/'tests.txt').write_text('\n'.join(tests)+'\n',encoding='utf-8')
- x=subprocess.run(['.work/build/export.exe',str(p)],capture_output=True,timeout=20)
+ x=subprocess.run([str(tool('export')),str(p)],capture_output=True,timeout=20)
  if x.returncode: raise RuntimeError(f'case {i}: {x.returncode} {x.stderr.decode("utf8","replace")}')
  loc={}
  for line in (p/'lines.tsv').read_text().splitlines():

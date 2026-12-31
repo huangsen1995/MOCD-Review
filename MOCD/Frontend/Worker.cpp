@@ -7,8 +7,10 @@
 #include <chrono>
 #include <algorithm>
 #include <iomanip>
+#ifdef _WIN32
 #include <io.h>
 #include <fcntl.h>
+#endif
 #pragma warning(push,0)
 #include <z3++.h>
 #pragma warning(pop)
@@ -321,8 +323,10 @@ std::string Process(const std::string& request) {
     return out.str();
 }
 int Worker() {
+#ifdef _WIN32
     _setmode(_fileno(stdin),_O_BINARY);
     _setmode(_fileno(stdout),_O_BINARY);
+#endif
     try {
         Name request((std::istreambuf_iterator<char>(std::cin)),{});
         std::cout<<Process(request);

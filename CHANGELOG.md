@@ -1,5 +1,11 @@
 # Release history
 
+## v1.2.0
+
+- Add a Linux x86-64 build, a local browser interface using the same C++ engine as Windows and a command-line launcher for servers.
+- Bundle the experiment tools with each platform download. The 220 cases and archived Windows results are unchanged.
+- Verify the extracted Linux package in Chrome, check all diagnosis families, and validate the plots on Ubuntu. Expand the plot bounds when host timings exceed the original axes.
+
 ## v1.1.0
 
 - Publish the C++ project, the original program and test files, five pinned comparison methods, raw timings, per-program diagnoses and figures in the repository.

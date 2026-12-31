@@ -1,0 +1,48 @@
+cmake_minimum_required(VERSION 3.18)
+project(MOCD LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_BUILD_WITH_INSTALL_RPATH ON)
+set(CMAKE_INSTALL_RPATH "$ORIGIN")
+get_filename_component(root "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+set(bin "${root}/.work/linux/bin")
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${bin}")
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${bin}")
+set(m "${root}/MOCD")
+set(e "${root}/Experiments")
+set(h "${root}/Baselines/mbd-mobs/src/hsd")
+set(s "${h}/deps/hitman/sat/glucose30i")
+find_package(ZLIB REQUIRED)
+
+set(core Algorithm1 Algorithm2 Algorithm3 CNF Cache Components CrossBranch Diagnosis
+    Elimination Encoder Equivalence MinDiag Partition Program SatSolver Search3
+    Timing3 Verify Verify2 Verify3 Frontend/SourceParser Frontend/Lower)
+list(TRANSFORM core PREPEND "${m}/")
+list(TRANSFORM core APPEND ".cpp")
+add_library(engine STATIC ${core})
+target_include_directories(engine PUBLIC "${m}" "${m}/ThirdParty/libclang" "${m}/ThirdParty/z3-solver")
+target_link_directories(engine PUBLIC "${bin}")
+target_link_libraries(engine PUBLIC clang z3)
+add_executable(mocd "${m}/main.cpp" "${m}/Frontend/Worker.cpp"
+    "${m}/Example2.cpp" "${m}/Example4.cpp" "${m}/Example7.cpp" "${m}/Example8.cpp" "${m}/Example9.cpp")
+target_link_libraries(mocd PRIVATE engine)
+
+foreach(tool IN ITEMS export check proof_test)
+    add_executable(${tool} "${e}/${tool}.cpp")
+    target_link_libraries(${tool} PRIVATE engine)
+endforeach()
+
+# HSD includes its own options.hh. Do not add its include path to the Glucose sources.
+add_library(hsd OBJECT "${e}/hsd_core.cpp" "${h}/options.cc" "${h}/coex_finder.cc"
+    "${h}/deps/idman/vid_manager.cc" "${h}/deps/hitman/hit_minimal.cc" "${h}/deps/hitman/hit_minimum.cc")
+target_include_directories(hsd PRIVATE "${h}" "${h}/deps/include" "${h}/deps/idman" "${h}/deps/hitman")
+add_library(glucose OBJECT "${s}/utils/options.cc" "${s}/core/solver.cc" "${s}/simp/simp_solver.cc" "${s}/utils/system.cc")
+foreach(lib IN ITEMS hsd glucose)
+    set_target_properties(${lib} PROPERTIES CXX_STANDARD 14)
+    target_include_directories(${lib} PRIVATE "${h}/deps/hitman/sat/inc")
+    target_compile_options(${lib} PRIVATE "SHELL:-include cstdint -include climits -include algorithm -include functional")
+endforeach()
+add_library(compare SHARED "${e}/measure.cpp")
+target_link_libraries(compare PRIVATE engine hsd glucose ZLIB::ZLIB)
+target_link_options(compare PRIVATE -Wl,--no-undefined)

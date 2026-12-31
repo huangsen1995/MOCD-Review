@@ -7,6 +7,8 @@ ppt='--svg-only' not in sys.argv
 def load(filename):
     with (D/filename).open(encoding='utf-8-sig') as fp:return list(csv.DictReader(fp))
 methods=['MOCD','CFaults','HSD','BugAssist','SNIPER','DC']
+lo,hi=json.loads((D/'panels.json').read_text('utf8'))[0].get('limits',[.02,10])
+assert 0<lo<hi
 raw=load('runs.csv')
 rows=load('逐例耗时_ms.csv')
 assert len(rows)==220 and len(raw)==7920
@@ -21,14 +23,14 @@ for i in range(1,221):
     for m in methods:
         t=[int(seen[i,m,j]['total_ns']) for j in range(1,6)]
         med[i,m]=st.median(t)/1e6
-        assert 0.02<med[i,m]<10 and abs(float(rows[i-1][m+' (ms)'])-med[i,m])<1e-10
+        assert lo<med[i,m]<hi and abs(float(rows[i-1][m+' (ms)'])-med[i,m])<1e-10
         assert rows[i-1]['程序']==seen[i,m,1]['title'] and int(rows[i-1]['编号'])==i
     for j in range(6):
         assert sorted(int(seen[i,m,j]['sequence']) for m in methods)==list(range(1,7))
         assert seen[i,'MOCD',j]['shared']=='1'
         assert seen[i,'MOCD',j]['diagnoses']==seen[i,'HSD',j]['diagnoses']==seen[i,'DC',j]['diagnoses']
 print(len(med),'medians, 6600 measured calls, 1320 warmups OK')
-def scale(t):return (math.log10(t)-math.log10(.02))/(1-math.log10(.02))
+def scale(t):return (math.log10(t)-math.log10(lo))/(math.log10(hi)-math.log10(lo))
 errors=[]
 stem='MOCD_运行时间散点图'
 svg=ET.parse(D/(stem+'.svg'))

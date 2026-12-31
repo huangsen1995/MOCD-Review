@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Verify public v1.1.0 downloads
+      - name: Verify public v1.2.0 downloads
         shell: bash
         run: |
           set -euo pipefail
@@ -17,9 +17,10 @@ jobs:
           get() {
             curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 145 --output "$2" "$1"
           }
-          get "https://raw.githubusercontent.com/huangsen1995/MOCD-Review/$GITHUB_SHA/RELEASE_SHA256SUMS" RELEASE_SHA256SUMS
-          for asset in MOCD-Windows-x64.zip MOCD-Source.zip MOCD-Experiments.zip; do
-            get "$base/releases/download/v1.1.0/$asset" "$asset"
+          get "$base/releases/download/v1.2.0/SHA256SUMS" SHA256SUMS
+          for asset in MOCD-Windows-x64.zip MOCD-Linux-x86_64.tar.gz; do
+            get "$base/releases/download/v1.2.0/$asset" "$asset"
+            grep -F "  $asset" SHA256SUMS
           done
-          test "$(wc -l < RELEASE_SHA256SUMS)" -eq 3
-          sha256sum --check --strict RELEASE_SHA256SUMS
+          test "$(wc -l < SHA256SUMS)" -eq 2
+          sha256sum --check --strict SHA256SUMS

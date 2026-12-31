@@ -1,5 +1,13 @@
 # Release downloads · 下载与校验
 
+## v1.2.0
+
+Download the [Linux archive](https://github.com/huangsen1995/MOCD-Review/releases/download/v1.2.0/MOCD-Linux-x86_64.tar.gz) or [Windows archive](https://github.com/huangsen1995/MOCD-Review/releases/download/v1.2.0/MOCD-Windows-x64.zip) and compare its SHA-256 digest with [SHA256SUMS](https://github.com/huangsen1995/MOCD-Review/releases/download/v1.2.0/SHA256SUMS). The [manual download check](https://github.com/huangsen1995/MOCD-Review/actions/workflows/availability.yml) verifies both packages.
+
+Linux 下可用 `sha256sum MOCD-Linux-x86_64.tar.gz`，Windows 下可用 `Get-FileHash -Algorithm SHA256 .\MOCD-Windows-x64.zip`。将结果与发布页的 SHA256SUMS 对照。
+
+## Previous releases
+
 The [v1.1.0 release](https://github.com/huangsen1995/MOCD-Review/releases/tag/v1.1.0) lists the SHA-256 values for the three downloadable ZIP files. The same values are in [RELEASE_SHA256SUMS](https://github.com/huangsen1995/MOCD-Review/blob/v1.1.0/RELEASE_SHA256SUMS).
 
 ```powershell

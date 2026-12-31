@@ -2,7 +2,11 @@
 
 默认打开简洁版，使用内置样例 001 三数最大值。选择 D3 查看第 7 行，将该行改成 max = c; 后按 Ctrl + Enter，四组测试应当全部通过。点击样例库即可载入其他程序和配套测试，也可以分别导入两个 TXT 文件，详见[中文说明](../Docs/UserGuide_CN.md)。
 
-## 编译与运行
+## Linux 编译与运行
+
+在仓库根目录运行 `./mocd.sh build`，然后执行 `./mocd.sh` 打开浏览器界面。请参阅 [Linux 指南](../Docs/Linux.md)。
+
+## Windows 编译与运行
 
 请先运行根目录的 build_studio.cmd 恢复依赖。用已安装“使用 C++ 的桌面开发”的 Visual Studio 2026 打开 MOCD_Source_V2.sln，选 Release 和 x64，启动项目为 MOCD_Studio。按 Ctrl + F5 运行。构建时先生成分析进程并复制 DLL，再生成图形程序。需要 Windows x64、Visual C++ 运行库和 Edge WebView2 运行时。
 

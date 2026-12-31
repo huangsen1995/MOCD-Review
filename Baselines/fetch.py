@@ -1,6 +1,7 @@
 """Restore the exact files used in the paper. Requires only Python's standard library."""
 from pathlib import Path
 from urllib.request import urlopen
+from http.client import IncompleteRead
 import sys, json, hashlib, time, zipfile, io
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = json.loads((ROOT / 'Baselines/sources.json').read_text('utf8'))
@@ -26,7 +27,7 @@ def restore(project, item):
             with urlopen(item['url'],timeout=90) as stream:
                 data=stream.read()
             break
-        except OSError:
+        except (OSError, IncompleteRead):
             if attempt==2:raise
             time.sleep(2**attempt)
     if native and digest(data)!=item['sha256'].lower():
@@ -43,5 +44,7 @@ def restore(project, item):
             dest.write_bytes(contents)
 if __name__=='__main__':
     for project,item in MANIFEST.items():
+        if '--sources-only' in sys.argv and 'commit' not in item:
+            continue
         if '--native-only' not in sys.argv or 'commit' not in item:
             restore(project,item)

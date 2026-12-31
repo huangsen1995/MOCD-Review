@@ -1,6 +1,8 @@
 # MOCD software fault diagnosis | Reviewer guide
 
-> In v1.1.0 the full MOCD command uses shared projection when eligible. Individual algorithm buttons still demonstrate the regional path. Launch from the extracted package root. For a Git checkout, [restore dependencies](Reproduction.md) before building.
+> On Linux start with [the Linux guide](Linux.md) and run `./mocd.sh`. The same controls apply to both platforms.
+
+> In v1.2.0 the full MOCD command uses shared projection when eligible. Individual algorithm buttons still demonstrate the regional path. Launch from the extracted package root. For a Git checkout, [restore dependencies](Reproduction.md) before building.
 
 **English** · [中文版](UserGuide_CN.md)
 

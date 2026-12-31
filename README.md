@@ -1,22 +1,36 @@
 # MOCD · Software fault diagnosis
 
-[中文说明](README_CN.md) · [v1.1.0 release](https://github.com/huangsen1995/MOCD-Review/releases/tag/v1.1.0) · [Version history](CHANGELOG.md)
+[中文说明](README_CN.md) · [v1.2.0 release](https://github.com/huangsen1995/MOCD-Review/releases/tag/v1.2.0) · [Version history](CHANGELOG.md)
 
-MOCD finds **inclusion-minimal sets of statements** whose relaxation allows a program to satisfy all observations. This release includes a Windows desktop application, C++ source and a reproducible comparison of six implementations on 220 faulty programs. These are generated single-statement variants of 44 functions from the reviewer kit. They provide evidence for this corpus only.
+MOCD finds **inclusion-minimal sets of statements** whose relaxation allows a program to satisfy all observations. This release includes a Linux application, a Windows desktop application, C++ source and a reproducible comparison of six implementations on 220 faulty programs. These are generated single-statement variants of 44 functions from the reviewer kit. They provide evidence for this corpus only.
 
-[Windows x64](https://github.com/huangsen1995/MOCD-Review/releases/download/v1.1.0/MOCD-Windows-x64.zip) · [Source](https://github.com/huangsen1995/MOCD-Review/releases/download/v1.1.0/MOCD-Source.zip) · [Experiment kit](https://github.com/huangsen1995/MOCD-Review/releases/download/v1.1.0/MOCD-Experiments.zip) · [Checksums](AVAILABILITY.md)
+[Linux x86-64](https://github.com/huangsen1995/MOCD-Review/releases/download/v1.2.0/MOCD-Linux-x86_64.tar.gz) · [Windows x64](https://github.com/huangsen1995/MOCD-Review/releases/download/v1.2.0/MOCD-Windows-x64.zip) · [Source](https://github.com/huangsen1995/MOCD-Review/archive/refs/tags/v1.2.0.tar.gz) · [Checksums](AVAILABILITY.md)
+
+Both packages include Studio, the command-line tools, the 220 examples and the experiment kit. Keep the hidden `.work` directory when extracting.
+
+## Linux quick start
+
+Tested on Ubuntu 24.04 x86-64. Python 3 and a browser are sufficient for the prebuilt Studio. Run these commands from the download directory.
+
+```bash
+tar -xzf MOCD-Linux-x86_64.tar.gz
+cd MOCD-Linux-x86_64
+./mocd.sh
+```
+
+The interface opens in your browser on the local machine. Press Ctrl+C in the terminal to stop it. For a headless check use `./mocd.sh check`. For the full comparison use `./mocd.sh run` with Python 3.12, venv and pip. [Linux guide and build instructions](Docs/Linux.md)
 
 ## Try a diagnosis
 
-1. Extract the **Windows x64** package. Double-click [启动MOCD.cmd](启动MOCD.cmd). The interface is in Chinese. The [English walkthrough](Docs/UserGuide.md) identifies each control.
+1. On Linux, start Studio as shown above. On Windows, extract the **Windows x64** package and double-click [启动MOCD.cmd](启动MOCD.cmd). The interface is in Chinese. The [English walkthrough](Docs/UserGuide.md) identifies each control.
 2. Example 001 computes the maximum of three integers. Two of the four tests fail. The application displays four minimal diagnoses. Select **D3** to highlight line 7.
 3. Change only line 7 from `max = b;` to `max = c;` and press **Ctrl + Enter**. All four tests should pass.
 
-The desktop app requires the Microsoft Visual C++ x64 Redistributable and Edge WebView2 Runtime. The prebuilt app needs no compiler or Python.
+The Windows desktop app requires the Microsoft Visual C++ x64 Redistributable and Edge WebView2 Runtime. The prebuilt app needs no compiler or Python.
 
 ## Reproduce the comparison
 
-Extract the **experiment kit**, keep the .work folder, and use 64-bit Python 3.12. Run the following commands from the extracted root in PowerShell. Each command writes to a new directory under Reproduced. For a source checkout, install the Visual Studio C++ tools first.
+On Windows, extract the **Windows x64** package, keep the .work folder, and use 64-bit Python 3.12. Run the following commands from the extracted root in PowerShell. Each command writes to a new directory under Reproduced. For a source checkout, install the Visual Studio C++ tools first.
 
 ```powershell
 .\run_all.cmd
@@ -25,7 +39,7 @@ Extract the **experiment kit**, keep the .work folder, and use 64-bit Python 3.1
 
 The first command rebuilds the inputs, benchmarks all six methods, draws the plots and checks the diagnoses. The second changes the order. Run `plot.cmd` to reproduce just the published figures or `validate.cmd` to run the checks. [Build and reproduction guide](Docs/Reproduction.md)
 
-## Results on 220 programs
+## Archived Windows results on 220 programs
 
 MOCD, HSD and DC returned identical sets of **594 minimal diagnoses** across the corpus. MOCD took less time than each comparison implementation on every program in both the main and reordered runs.
 
@@ -57,4 +71,4 @@ All methods used the same 618 failing observations from 1,318 tests. The separat
 |[Results](Results)|Main measurements, reordered trial, verification and historical runs|
 |[Docs](Docs)|User guides, [optimization history](Docs/Optimization.md), source patches and reproducibility notes|
 
-[Distribution notice](LICENSE) · [Third-party notices](THIRD_PARTY.md) · [Original v1.0.0 package](https://github.com/huangsen1995/MOCD-Review/releases/tag/v1.0.0) · [Pre-upgrade repository](https://github.com/huangsen1995/MOCD-Review/tree/backup/pre-v1.1.0)
+[Distribution notice](LICENSE) · [Third-party notices](THIRD_PARTY.md) · [Original v1.0.0 package](https://github.com/huangsen1995/MOCD-Review/releases/tag/v1.0.0) · [Pre-upgrade repository](https://github.com/huangsen1995/MOCD-Review/tree/backup/pre-v1.2.0)

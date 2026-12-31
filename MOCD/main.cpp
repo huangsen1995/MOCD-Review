@@ -26,7 +26,7 @@ int main(int argc, char* argv[]) {
         const bool suite = mode == "all" || mode == "alg3";
         if (argc > 2 || (!suite && mode != "shared" && mode != "9" && mode != "2" && mode != "4" && mode != "7" &&
                            mode != "8" && mode != "fig3" && mode != "3" && mode != "check")) {
-            std::cerr << "用法  MOCD_Algorithm1.exe [all|2|4|7|8|9|fig3|shared|alg3|check]\n";
+            std::cerr << "用法  " << argv[0] << " [all|2|4|7|8|9|fig3|shared|alg3|check]\n";
             status = 2;
         } else {
             if (suite || mode == "2") mocd::RunExample2();

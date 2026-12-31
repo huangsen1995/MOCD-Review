@@ -8,7 +8,7 @@ OUT=Path(os.environ['BM_OUT'])
 def read(path):return json.loads(path.read_text('utf8'))
 def normalize(items):return sorted(sorted(d) for d in items)
 refs=read(ROOT/'Benchmarks/GroundTruth/reference.json')
-exe=ROOT/'MOCD/bin/x64/Release/MOCD_Algorithm1.exe'
+from paths import CLI as exe
 masks=checks=groups=0
 (OUT/'cli').mkdir(parents=True,exist_ok=True)
 with (OUT/'validation.csv').open('w',encoding='utf-8-sig',newline='') as f:

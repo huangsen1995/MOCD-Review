@@ -1,0 +1,52 @@
+name: Linux x86-64
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'linux-*']
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile the diagnosis engine and six-method benchmark
+        env:
+          MOCD_JOBS: 4
+        run: ./mocd.sh build
+      - name: Package and relocate the Linux distribution
+        run: |
+          python3 -B Linux/package.py
+          cd .work/linux
+          sha256sum -c MOCD-Linux-x86_64.tar.gz.sha256
+          tar -xzf MOCD-Linux-x86_64.tar.gz -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/MOCD-Linux-x86_64"
+          ./mocd.sh check
+      - name: Exercise the Chinese Studio in Chrome
+        working-directory: ${{ runner.temp }}/MOCD-Linux-x86_64
+        run: |
+          npm install --ignore-scripts --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/ui" playwright-core@1.56.1
+          NODE_PATH="$RUNNER_TEMP/ui/node_modules" node Linux/test-studio.cjs
+      - name: Verify the packaged algorithms and figures on 220 programs
+        working-directory: ${{ runner.temp }}/MOCD-Linux-x86_64
+        run: |
+          python3 --version
+          ./mocd.sh run
+          ./mocd.sh plot
+          cp Reproduced/run-*/{validation.csv,summary.json,environment.json,诊断核对.csv,运行时间汇总.csv,check.log,proof_test.log,mocd.log} "$GITHUB_WORKSPACE/.work/linux/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MOCD-Linux-x86_64
+          path: |
+            .work/linux/MOCD-Linux-x86_64.tar.gz*
+            .work/linux/*.csv
+            .work/linux/*.log
+            .work/linux/summary.json
+            .work/linux/environment.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
