@@ -1,0 +1,27 @@
+﻿Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.13.12514.329 stable
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "MOCD_Studio", "Studio\MOCD_Studio.vcxproj", "{C81045D9-7DD4-4B54-8A9E-C52C88F4E8A7}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "MOCD_Algorithm1", "MOCD_Algorithm1.vcxproj", "{B8C872CF-E2F2-45BE-90DF-CD02F13D6155}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B8C872CF-E2F2-45BE-90DF-CD02F13D6155}.Debug|x64.ActiveCfg = Debug|x64
+		{B8C872CF-E2F2-45BE-90DF-CD02F13D6155}.Debug|x64.Build.0 = Debug|x64
+		{B8C872CF-E2F2-45BE-90DF-CD02F13D6155}.Release|x64.ActiveCfg = Release|x64
+		{B8C872CF-E2F2-45BE-90DF-CD02F13D6155}.Release|x64.Build.0 = Release|x64
+		{C81045D9-7DD4-4B54-8A9E-C52C88F4E8A7}.Debug|x64.ActiveCfg = Debug|x64
+		{C81045D9-7DD4-4B54-8A9E-C52C88F4E8A7}.Debug|x64.Build.0 = Debug|x64
+		{C81045D9-7DD4-4B54-8A9E-C52C88F4E8A7}.Release|x64.ActiveCfg = Release|x64
+		{C81045D9-7DD4-4B54-8A9E-C52C88F4E8A7}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal

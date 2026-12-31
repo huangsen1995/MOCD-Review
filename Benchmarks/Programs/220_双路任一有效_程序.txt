@@ -1,0 +1,13 @@
+﻿bool signalEither(bool check, int a, int b)
+{
+    bool loA = a >= -3;
+    bool hiA = a <= 20;
+    bool validA = loA && hiA;
+    bool activeA = validA && a > 3;
+    bool loB = b >= -3;
+    bool hiB = b <= 20;
+    bool validB = loB && hiB;
+    bool activeB = validB && b > 4;
+    bool compared = activeA || activeB;
+    return (check && compared) || (!check && activeB);
+}

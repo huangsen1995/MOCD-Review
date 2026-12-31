@@ -1,0 +1,6 @@
+#pragma once
+#include <unordered_map>
+namespace __gnu_cxx {
+ template<class... T>using hash_map=std::unordered_map<T...>;
+ template<class... T>using hash_multimap=std::unordered_multimap<T...>;
+}

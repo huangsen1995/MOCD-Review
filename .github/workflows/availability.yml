@@ -7,13 +7,19 @@ jobs:
   check:
     if: github.repository_id == '1516266030' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 10
     steps:
-      - name: Verify public access and the package checksum
+      - name: Verify public v1.1.0 downloads
         shell: bash
         run: |
           set -euo pipefail
-          url='https://github.com/huangsen1995/MOCD-Review/releases/download/v1.0.0/MOCD_TXT.zip'
-          curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
-            --retry 2 --max-time 100 --output MOCD_TXT.zip "$url"
-          echo 'bcd9a7ec378b0c8504d8a1d3b9a2ea66674339d71946f4c617febf9917809f3c  MOCD_TXT.zip' | sha256sum --check -
+          base='https://github.com/huangsen1995/MOCD-Review'
+          get() {
+            curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' --retry 2 --max-time 145 --output "$2" "$1"
+          }
+          get "https://raw.githubusercontent.com/huangsen1995/MOCD-Review/$GITHUB_SHA/RELEASE_SHA256SUMS" RELEASE_SHA256SUMS
+          for asset in MOCD-Windows-x64.zip MOCD-Source.zip MOCD-Experiments.zip; do
+            get "$base/releases/download/v1.1.0/$asset" "$asset"
+          done
+          test "$(wc -l < RELEASE_SHA256SUMS)" -eq 3
+          sha256sum --check --strict RELEASE_SHA256SUMS

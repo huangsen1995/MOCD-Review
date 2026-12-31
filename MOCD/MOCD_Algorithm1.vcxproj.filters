@@ -1,0 +1,186 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="源文件">
+      <UniqueIdentifier>{D1660077-7E22-471C-BBF0-7FA8089EFF68}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件">
+      <UniqueIdentifier>{716022FC-1ED5-4BD8-A95B-CBE754DD6057}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="CNF.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Program.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Encoder.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Elimination.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Cache.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Equivalence.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Algorithm1.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Example7.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Example4.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Verify.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Diagnosis.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Components.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Partition.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="SatSolver.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="MinDiag.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Algorithm2.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Verify2.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Example2.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Example8.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="CrossBranch.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="main.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Algorithm3.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Search3.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Timing3.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Example9.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="Verify3.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="CNF.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Program.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Encoder.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Elimination.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Cache.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Equivalence.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Algorithm1.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Example7.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Example4.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Verify.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Diagnosis.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Components.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Partition.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="SatSolver.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="SharedProjection.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="BlockSat.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="MinDiag.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Algorithm2.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Verify2.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Example2.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Example8.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="CrossBranch.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Algorithm3.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Search3.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Timing3.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Example9.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Verify3.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Samples.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="README.md" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Frontend\SourceParser.cpp"><Filter>源文件</Filter></ClCompile>
+    <ClCompile Include="Frontend\Lower.cpp"><Filter>源文件</Filter></ClCompile>
+    <ClCompile Include="Frontend\Worker.cpp"><Filter>源文件</Filter></ClCompile>
+    <ClInclude Include="Frontend\Source.h"><Filter>头文件</Filter></ClInclude>
+  </ItemGroup>
+</Project>

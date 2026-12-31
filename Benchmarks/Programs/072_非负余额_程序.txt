@@ -1,0 +1,7 @@
+﻿int balance(int total, int used)
+{
+    int left = total - used;
+    if (left > 0)
+        left = 0;
+    return left;
+}

@@ -1,0 +1,131 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <ProjectGuid>{B8C872CF-E2F2-45BE-90DF-CD02F13D6155}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>MOCD_Algorithm1</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <!-- VS 2026 使用 v145，VS 2022 使用 v143，同一份源码无需重定向。 -->
+    <PlatformToolset Condition="'$(VisualStudioVersion)' == '17.0'">v143</PlatformToolset>
+    <PlatformToolset Condition="'$(VisualStudioVersion)' != '17.0'">v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Release'">false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(ProjectDir)bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(ProjectDir)obj\$(Platform)\$(Configuration)\</IntDir>
+    <LocalDebuggerWorkingDirectory>$(ProjectDir)</LocalDebuggerWorkingDirectory>
+    <LinkIncremental>false</LinkIncremental>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)ThirdParty\libclang;$(ProjectDir)ThirdParty\z3-solver;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <PreprocessorDefinitions>NOMINMAX;WIN32_LEAN_AND_MEAN;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary Condition="'$(Configuration)'=='Debug'">MultiThreadedDebug</RuntimeLibrary>
+      <RuntimeLibrary Condition="'$(Configuration)'=='Release'">MultiThreaded</RuntimeLibrary>
+      <Optimization Condition="'$(Configuration)'=='Debug'">Disabled</Optimization>
+      <Optimization Condition="'$(Configuration)'=='Release'">MaxSpeed</Optimization>
+      <DebugInformationFormat Condition="'$(Configuration)'=='Debug'">ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>$(ProjectDir)ThirdParty\libclang\libclang.lib;$(ProjectDir)ThirdParty\z3-solver\libz3.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation Condition="'$(Configuration)'=='Debug'">true</GenerateDebugInformation>
+      <GenerateDebugInformation Condition="'$(Configuration)'=='Release'">false</GenerateDebugInformation>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="Algorithm3.cpp" />
+    <ClCompile Include="CNF.cpp" />
+    <ClCompile Include="Example9.cpp" />
+    <ClCompile Include="Program.cpp" />
+    <ClCompile Include="Encoder.cpp" />
+    <ClCompile Include="Elimination.cpp" />
+    <ClCompile Include="Cache.cpp" />
+    <ClCompile Include="Equivalence.cpp" />
+    <ClCompile Include="Algorithm1.cpp" />
+    <ClCompile Include="Example7.cpp" />
+    <ClCompile Include="Example4.cpp" />
+    <ClCompile Include="Search3.cpp" />
+    <ClCompile Include="Timing3.cpp" />
+    <ClCompile Include="Verify.cpp" />
+    <ClCompile Include="Diagnosis.cpp" />
+    <ClCompile Include="Components.cpp" />
+    <ClCompile Include="Partition.cpp" />
+    <ClCompile Include="SatSolver.cpp" />
+    <ClCompile Include="MinDiag.cpp" />
+    <ClCompile Include="Algorithm2.cpp" />
+    <ClCompile Include="Verify2.cpp" />
+    <ClCompile Include="Example2.cpp" />
+    <ClCompile Include="Example8.cpp" />
+    <ClCompile Include="CrossBranch.cpp" />
+    <ClCompile Include="main.cpp" />
+    <ClCompile Include="Frontend\SourceParser.cpp" />
+    <ClCompile Include="Frontend\Lower.cpp" />
+    <ClCompile Include="Frontend\Worker.cpp" />
+    <ClInclude Include="Frontend\Source.h" />
+    <ClCompile Include="Verify3.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Algorithm3.h" />
+    <ClInclude Include="CNF.h" />
+    <ClInclude Include="Example9.h" />
+    <ClInclude Include="Program.h" />
+    <ClInclude Include="Encoder.h" />
+    <ClInclude Include="Elimination.h" />
+    <ClInclude Include="Cache.h" />
+    <ClInclude Include="Equivalence.h" />
+    <ClInclude Include="Algorithm1.h" />
+    <ClInclude Include="Example7.h" />
+    <ClInclude Include="Example4.h" />
+    <ClInclude Include="Samples.h" />
+    <ClInclude Include="Search3.h" />
+    <ClInclude Include="Timing3.h" />
+    <ClInclude Include="Verify.h" />
+    <ClInclude Include="Diagnosis.h" />
+    <ClInclude Include="Components.h" />
+    <ClInclude Include="Partition.h" />
+    <ClInclude Include="SatSolver.h" />
+    <ClInclude Include="SharedProjection.h" />
+    <ClInclude Include="BlockSat.h" />
+    <ClInclude Include="MinDiag.h" />
+    <ClInclude Include="Algorithm2.h" />
+    <ClInclude Include="Verify2.h" />
+    <ClInclude Include="Example2.h" />
+    <ClInclude Include="Example8.h" />
+    <ClInclude Include="CrossBranch.h" />
+    <ClInclude Include="Verify3.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="README.md" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <Target Name="CopyLibraries" AfterTargets="Build">
+    <Copy SourceFiles="$(ProjectDir)ThirdParty\libclang\libclang.dll;$(ProjectDir)ThirdParty\z3-solver\libz3.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

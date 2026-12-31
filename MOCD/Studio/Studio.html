@@ -1,0 +1,64 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:;">
+<title>MOCD 软件诊断实验室</title>
+<style>@STYLE@</style>
+</head>
+<body>
+<header>
+ <div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fill="none"><path d="M6 7v22M30 7v22M6 8l12 11L30 8M18 19v10" stroke="#7bdac9" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><g fill="#acf6de"><circle cx="6" cy="7" r="4"/><circle cx="30" cy="7" r="4"/><circle cx="18" cy="19" r="4.2"/></g></svg>MOCD<span>软件诊断实验室</span></div>
+ <nav><button id="locate"><i data-i="file"></i>程序故障定位</button><button id="workspace" class="active"><i data-i="grid"></i>诊断工作台</button><button id="walk"><i data-i="book"></i>例 9 逐步讲解</button></nav>
+ <div class="spacer"></div><span id="ready"><u></u>本地 C++ 引擎</span>
+ <button id="save"><i data-i="export"></i>导出记录</button>
+</header>
+@MODULE@
+<div id="desk" class="layout">
+ <aside>
+  <div class="between"><h3><i data-i="tune"></i>运行设置</h3><button class="link" id="reset"><i data-i="reset"></i>重置</button></div>
+  <form id="fields">
+   <label>选择算例<select id="case">
+    <option value="2">例 2　候选缩减与阻塞</option>
+    <option value="4">例 4　来源相容性</option>
+    <option value="7">例 7　多观测复用</option>
+    <option value="8">例 8　固定共享组件</option>
+    <option value="9" selected>例 9　分割判定</option>
+    <option value="fig3">图 3　跨分支筛选</option>
+    <option value="shared">自检　12 条共享通道</option>
+   </select></label>
+   <label>运行方式<select id="mode">
+    <option value="stage">两阶段分割 · 算法 3</option>
+    <option value="cost">相对成本 · 式（11）</option>
+    <option value="natural">自然分解 · 算法 2</option>
+    <option value="fixed">指定连接变量 · 算法 2</option>
+    <option value="compress">仅压缩 · 算法 1</option>
+   </select></label>
+   <div id="timing"><label>用时估计</label><div id="switch" class="switch"><button type="button" data-t="0">本机计时</button><button type="button" data-t="1" class="active">教学预设</button></div>
+     <p id="timeTip"></p></div>
+   <label id="manual" hidden>指定变量<select id="var"></select></label>
+   <section id="split">
+    <h4>分割参数</h4>
+    <label class="pair">连接变量上限 <em>s<sub>max</sub></em><input id="max" type="number" min="0" max="5" value="1" required></label>
+    <div id="ratios">
+     <label class="pair">负载偏差 <em>ε</em><input id="eps" type="number" min="0" max="1" step="any" value="0.25" required></label>
+     <label class="pair">收益阈值 <em>τ</em><input id="tau" type="number" min="0" max="0.999999" step="any" value="0.1" required></label>
+    </div>
+   </section>
+   <section id="compression">
+    <h4>多观测压缩</h4>
+    <div id="compInputs"><label class="pair">复用区域编码<input type="checkbox" id="reuse" checked></label>
+    <label class="pair">消元预算 <em>B</em><input id="budget" type="number" min="0" max="100000" value="10000" required></label></div>
+    <p id="skip">例 9 已给出 CNF，跳过算法 1。切换到例 7 可查看压缩和复用。</p>
+   </section>
+   <div class="foot"><button class="primary" id="run" type="submit"><i data-i="play"></i><span>运行代码</span></button>
+   <small id="hint">参数更改后，点击运行或按 Ctrl + Enter</small></div>
+  </form>
+ </aside>
+ <main id="main"><div class="wrap" id="view" aria-live="polite"></div></main>
+</div>
+<div id="lesson" hidden class="layout"><aside id="steps"></aside><main id="guideScroll"><div id="page" class="wrap"></div></main></div>
+<div id="toast" role="status" hidden></div>
+<script>@SCRIPT@</script>
+</body></html>

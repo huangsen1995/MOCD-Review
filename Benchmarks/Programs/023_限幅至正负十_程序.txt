@@ -1,0 +1,9 @@
+﻿int clamp10(int x)
+{
+    int r = x;
+    if (x < -10)
+        r = -10;
+    if (x > 11)
+        r = 10;
+    return r;
+}

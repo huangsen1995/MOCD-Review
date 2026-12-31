@@ -1,0 +1,2 @@
+https://files.pythonhosted.org/packages/3c/4b/5626ed801d6fb4b383628a544af6cc0c53b3ef00451e2e524c5013a39316/z3_solver-4.13.4.0-py3-none-win_amd64.whl
+SHA256 fafb65d7bb04db93e4a46f4357042fd53b420b412db66f0a0053612ed15024ca

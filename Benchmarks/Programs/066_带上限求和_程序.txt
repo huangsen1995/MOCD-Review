@@ -1,0 +1,7 @@
+﻿int capSum(int a, int b, int limit)
+{
+    int s = a - b;
+    if (s > limit)
+        s = limit;
+    return s;
+}

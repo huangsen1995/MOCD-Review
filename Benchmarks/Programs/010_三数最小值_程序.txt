@@ -1,0 +1,9 @@
+﻿int min3(int a, int b, int c)
+{
+    int low = a;
+    if (b < low)
+        low = b;
+    if (c < a)
+        low = c;
+    return low;
+}

@@ -1,0 +1,11 @@
+# Preserve experiment digests and the upstream byte-for-byte source snapshots.
+* -text
+*.pdf binary
+*.pptx binary
+*.png binary
+*.lib binary
+*.dll binary
+*.zip binary
+*.cpp diff=cpp
+*.h diff=cpp
+*.py diff=python

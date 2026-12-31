@@ -1,0 +1,10 @@
+MOCD-Review distribution notice
+
+This release provides the original MOCD source, examples, documentation and
+experimental records for inspection and reproducibility. It does not introduce
+a new open-source license for the original MOCD materials. Please contact the
+repository owner about permissions beyond those already granted.
+
+Third-party works keep their respective copyright notices and license terms.
+See THIRD_PARTY.md and the accompanying upstream license files. This notice
+does not change those terms.

@@ -1,0 +1,111 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64"><Configuration>Debug</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{C81045D9-7DD4-4B54-8A9E-C52C88F4E8A7}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>MOCD_Studio</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset Condition="'$(VisualStudioVersion)' == '17.0'">v143</PlatformToolset>
+    <PlatformToolset Condition="'$(VisualStudioVersion)' != '17.0'">v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Release'">false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(ProjectDir)..\bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(ProjectDir)..\obj\Studio\$(Platform)\$(Configuration)\</IntDir>
+    <LocalDebuggerWorkingDirectory>$(ProjectDir)..\</LocalDebuggerWorkingDirectory>
+    <LinkIncremental>false</LinkIncremental>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <WarningLevel>Level4</WarningLevel>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <AdditionalIncludeDirectories>$(ProjectDir)..;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <PreprocessorDefinitions>NOMINMAX;WIN32_LEAN_AND_MEAN;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary Condition="'$(Configuration)'=='Debug'">MultiThreadedDebug</RuntimeLibrary>
+      <RuntimeLibrary Condition="'$(Configuration)'=='Release'">MultiThreaded</RuntimeLibrary>
+      <Optimization Condition="'$(Configuration)'=='Debug'">Disabled</Optimization>
+      <Optimization Condition="'$(Configuration)'=='Release'">MaxSpeed</Optimization>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+    </ClCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <GenerateDebugInformation Condition="'$(Configuration)'=='Debug'">true</GenerateDebugInformation>
+      <GenerateDebugInformation Condition="'$(Configuration)'=='Release'">false</GenerateDebugInformation>
+      <AdditionalDependencies>$(ProjectDir)WebView2\WebView2LoaderStatic.lib;shlwapi.lib;version.lib;ole32.lib;comdlg32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="Studio.cpp" />
+    <ClCompile Include="SourceBridge.cpp" />
+    <ClInclude Include="SourceBridge.h" />
+    <None Include="Source.html" />
+    <None Include="Source.css" />
+    <None Include="Source.js" />
+    <None Include="..\Samples\max3.cpp" />
+    <None Include="..\Samples\max3_fixed.cpp" />
+    <None Include="..\Samples\max3.csv" />
+    <ProjectReference Include="..\MOCD_Algorithm1.vcxproj">
+      <Project>{B8C872CF-E2F2-45BE-90DF-CD02F13D6155}</Project>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    </ProjectReference>
+    <ClCompile Include="Engine.cpp" />
+    <ClInclude Include="Engine.h" />
+    <ClInclude Include="..\Samples.h" />
+    <ResourceCompile Include="Studio.rc" />
+    <None Include="Studio.html" />
+    <None Include="Studio.css" />
+    <None Include="Studio.js" />
+    <None Include="Check.js" />
+    <None Include="Quick.html" />
+    <None Include="Quick.css" />
+    <None Include="Quick.js" />
+    <None Include="QuickCheck.js" />
+    <None Include="Cases.json" />
+    <None Include="..\Samples\GenerateCases.py" />
+    <None Include="..\Samples\VerifyCases.py" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\Algorithm1.cpp" />
+    <ClCompile Include="..\Algorithm2.cpp" />
+    <ClCompile Include="..\Algorithm3.cpp" />
+    <ClCompile Include="..\Cache.cpp" />
+    <ClCompile Include="..\CNF.cpp" />
+    <ClCompile Include="..\Components.cpp" />
+    <ClCompile Include="..\CrossBranch.cpp" />
+    <ClCompile Include="..\Diagnosis.cpp" />
+    <ClCompile Include="..\Elimination.cpp" />
+    <ClCompile Include="..\Encoder.cpp" />
+    <ClCompile Include="..\Equivalence.cpp" />
+    <ClCompile Include="..\Example2.cpp" />
+    <ClCompile Include="..\Example4.cpp" />
+    <ClCompile Include="..\Example7.cpp" />
+    <ClCompile Include="..\Example8.cpp" />
+    <ClCompile Include="..\Example9.cpp" />
+    <ClCompile Include="..\MinDiag.cpp" />
+    <ClCompile Include="..\Partition.cpp" />
+    <ClCompile Include="..\Program.cpp" />
+    <ClCompile Include="..\SatSolver.cpp" />
+    <ClCompile Include="..\Search3.cpp" />
+    <ClCompile Include="..\Timing3.cpp" />
+    <ClCompile Include="..\Verify.cpp" />
+    <ClCompile Include="..\Verify2.cpp" />
+    <ClCompile Include="..\Verify3.cpp" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>
